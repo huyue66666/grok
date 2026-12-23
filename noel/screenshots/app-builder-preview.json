@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "万彩圣诞",
+      "hasCanvas": true,
+      "bodyTextLen": 94,
+      "bodyTextHash": "270bf231c9cdf3ee2d4003acfebe50c069fe9a35cbdec0d5d73a4dd6c14e929c",
+      "bodyTextPrefix": "CHROMATIC NOEL 万彩圣诞 雪、极光，和不肯熄灭的颜色 距离圣诞 02 天 00 时 49 分 38 秒 轻点夜空放",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "万彩圣诞",
+      "hasCanvas": true,
+      "bodyTextLen": 94,
+      "bodyTextHash": "9f2bdcdc38d5783cd4d974694d73914fc979981962a3263d6b939440c9320c02",
+      "bodyTextPrefix": "CHROMATIC NOEL 万彩圣诞 雪、极光，和不肯熄灭的颜色 距离圣诞 02 天 00 时 49 分 36 秒 轻点夜空放",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}
