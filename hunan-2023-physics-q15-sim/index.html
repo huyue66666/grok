@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-Hans" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2023 湖南卷物理第 15 题 · 运动轨迹模拟</title>
+<meta name="description" content="2023 年湖南卷高考物理第 15 题（可动半椭圆凹槽与小球）交互式运动轨迹模拟，单文件 HTML，零依赖。">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --text: #1d2129;
+  --text-2: #4e5969;
+  --text-3: #86909c;
+  --border: #dcdfe6;
+  --border-2: #eceef2;
+  --accent: #2563eb;
+  --accent-ink: #ffffff;
+  --ball: #2563eb;
+  --trail: #ea580c;
+  --groove: #059669;
+  --fill: #e8ecf3;
+  --quote: #f3f5f9;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f1115;
+    --surface: #171a21;
+    --surface-2: #1f232c;
+    --text: #e6e8ee;
+    --text-2: #a9b0bd;
+    --text-3: #7b8290;
+    --border: #313744;
+    --border-2: #262b35;
+    --accent: #60a5fa;
+    --accent-ink: #0b1220;
+    --ball: #60a5fa;
+    --trail: #fb923c;
+    --groove: #34d399;
+    --fill: #232833;
+    --quote: #1c2029;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --surface: #171a21;
+  --surface-2: #1f232c;
+  --text: #e6e8ee;
+  --text-2: #a9b0bd;
+  --text-3: #7b8290;
+  --border: #313744;
+  --border-2: #262b35;
+  --accent: #60a5fa;
+  --accent-ink: #0b1220;
+  --ball: #60a5fa;
+  --trail: #fb923c;
+  --groove: #34d399;
+  --fill: #232833;
+  --quote: #1c2029;
+  --shadow: none;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-variant-numeric: tabular-nums; }
+header.top {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  max-width: 1180px; margin: 0 auto; padding: 28px 20px 8px;
+}
+header.top h1 { font-size: 26px; line-height: 1.3; margin: 0 0 6px; }
+header.top p { margin: 0; color: var(--text-2); max-width: 860px; }
+main { max-width: 1180px; margin: 0 auto; padding: 8px 20px 48px; display: flex; flex-direction: column; gap: 18px; }
+section.card {
+  background: var(--surface); border: 1px solid var(--border-2); border-radius: 14px;
+  padding: 18px 20px; box-shadow: var(--shadow);
+}
+section.card h2 { font-size: 19px; margin: 0 0 4px; }
+.caption { color: var(--text-2); font-size: 13.5px; margin: 0 0 12px; }
+button {
+  font: inherit; white-space: nowrap; font-size: 14px; cursor: pointer; border-radius: 9px; padding: 6px 14px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+button:hover:not(:disabled) { background: var(--surface-2); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.primary:hover:not(:disabled) { filter: brightness(1.06); background: var(--accent); }
+button.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row.gap16 { gap: 16px; }
+.inline { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13.5px; }
+input[type="range"] { accent-color: var(--accent); }
+input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+label.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; color: var(--text); }
+#sim { width: 100%; display: block; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+.timeline { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--text-2); font-size: 13.5px; }
+.timeline input { flex: 1; min-width: 80px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; border-right: 1px solid var(--border); background: var(--surface); }
+.seg button:last-child { border-right: 0; }
+.seg button.active { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 22px; align-items: start; }
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-content: start; }
+.slider { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.slider .lab { display: flex; justify-content: space-between; gap: 8px; color: var(--text-2); }
+.slider .lab .val { color: var(--text); }
+.slider input { width: 100%; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+td, th { padding: 6px 8px; border-bottom: 1px solid var(--border-2); text-align: left; vertical-align: top; }
+th { color: var(--text-2); font-weight: 600; background: var(--surface-2); }
+td.num { text-align: right; white-space: nowrap; }
+td.lab { color: var(--text-2); }
+.stage { margin-bottom: 8px; }
+.sub { margin-top: 10px; color: var(--text-2); font-size: 13.5px; }
+.note { color: var(--text-2); font-size: 13.5px; margin: 12px 0 0; }
+blockquote {
+  margin: 8px 0 10px; padding: 12px 16px; background: var(--quote); border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0; color: var(--text);
+}
+blockquote footer { margin-top: 6px; color: var(--text-3); font-size: 13px; }
+.deriv p { margin: 10px 0; }
+.eq {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 8px 0 12px; padding: 10px 14px;
+  background: var(--surface-2); border-radius: 10px; font-family: "Cambria Math", "STIX Two Math", "Times New Roman", "Songti SC", serif;
+  font-size: 16px; overflow-x: auto;
+}
+.eq .it { font-style: italic; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.15; margin: 0 2px; font-size: .95em; }
+.frac > .n { padding: 0 5px 1px; border-bottom: 1px solid currentColor; }
+.frac > .d { padding: 1px 5px 0; }
+.sqrt { display: inline-flex; align-items: stretch; vertical-align: middle; }
+.sqrt > .sign { font-size: 1.15em; line-height: 1; padding-top: 1px; }
+.sqrt > .rad { border-top: 1px solid currentColor; padding: 1px 3px 0 2px; }
+sup, sub { font-size: .72em; line-height: 0; }
+.nowrap { white-space: nowrap; }
+footer.bottom { max-width: 1180px; margin: 0 auto; padding: 0 20px 32px; color: var(--text-3); font-size: 13px; }
+footer.bottom a { color: var(--accent); }
+@media (max-width: 820px) {
+  .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .sliders { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  header.top h1 { font-size: 22px; }
+  section.card { padding: 14px 14px; }
+}
+#themeBtn { flex-shrink: 0; }
+td.num { overflow-wrap: anywhere; }
+@media (max-width: 520px) { td.num { white-space: normal; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>2023 湖南卷物理第 15 题 · 运动轨迹模拟</h1>
+    <p>复现 2023 年湖南省普通高中学业水平选择性考试物理第 15 题：小球从可在光滑地面上滑动的半椭圆凹槽右端点由静止下滑，观察小球相对地面的椭圆轨迹、凹槽的运动，以及三个小问的结论。</p>
+  </div>
+  <button id="themeBtn" type="button" title="切换浅色 / 深色主题" aria-label="切换浅色 / 深色主题">深色</button>
+</header>
+
+<main>
+  <section class="card">
+    <h2>运动轨迹模拟</h2>
+    <p class="caption">地面参考系，原点 O 为初始时刻椭圆中心，x 轴向右，y 轴向上。灰色虚线是小球相对地面的理论轨迹；橙色曲线是已经走过的轨迹。动画播放一个完整周期（小球回到起点）后循环。</p>
+    <canvas id="sim" aria-label="小球与凹槽运动模拟画布"></canvas>
+    <div class="row" style="margin-top:12px">
+      <button id="playBtn" class="primary" type="button">▶ 播放</button>
+      <button id="resetBtn" type="button">↺ 重置</button>
+      <button id="restoreBtn" type="button">恢复原题默认参数</button>
+      <label class="inline">播放速度
+        <input id="speed" type="range" min="0.1" max="3" step="0.1" value="1">
+        <span id="speedVal" class="mono" style="color:var(--text)">1.0×</span>
+      </label>
+    </div>
+    <label class="timeline">时间轴
+      <input id="scrub" type="range" min="0" max="1" step="0.001" value="0">
+      <span id="timeVal" class="mono" style="color:var(--text)">0.00 / 0.00 s</span>
+    </label>
+    <div class="row" style="margin-top:12px">
+      <div class="seg" id="presets" role="group" aria-label="预设视角">
+        <button type="button" data-preset="free">自由探索</button>
+        <button type="button" data-preset="q1">第（1）问：最低点</button>
+        <button type="button" data-preset="q2">第（2）问：轨迹方程</button>
+        <button type="button" data-preset="q3">第（3）问：下降 b/2</button>
+      </div>
+      <button id="leftBtn" type="button">跳到左端点</button>
+    </div>
+    <p id="presetMsg" class="note" hidden></p>
+    <div class="row gap16" style="margin-top:12px">
+      <label class="check"><input type="checkbox" data-view="trail" checked> 轨迹尾迹</label>
+      <label class="check"><input type="checkbox" data-view="vel" checked> 速度矢量</label>
+      <label class="check"><input type="checkbox" data-view="force"> 受力矢量（mg、N）</label>
+      <label class="check"><input type="checkbox" data-view="anno" checked> 几何标注与理论轨迹</label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>参数与实时数据</h2>
+    <p class="caption">拖动滑块改变参数，模拟会重新计算。</p>
+    <div class="grid2">
+      <div class="sliders">
+        <label class="slider"><span class="lab"><span>半长轴 a</span><span class="val mono" id="aVal"></span></span><input id="aIn" type="range" min="0.8" max="3" step="0.1"></label>
+        <label class="slider"><span class="lab"><span>半短轴 b</span><span class="val mono" id="bVal"></span></span><input id="bIn" type="range" min="0.4" max="2.5" step="0.1"></label>
+        <label class="slider"><span class="lab"><span>小球质量 m</span><span class="val mono" id="mVal"></span></span><input id="mIn" type="range" min="0.2" max="4" step="0.1"></label>
+        <label class="slider"><span class="lab"><span>凹槽质量 M</span><span class="val mono" id="MVal"></span></span><input id="MIn" type="range" min="0.2" max="8" step="0.05"></label>
+      </div>
+      <div>
+        <div id="stage" class="stage"></div>
+        <table><tbody id="tele"></tbody></table>
+        <div class="sub">与官方答案对照</div>
+        <table><tbody id="cmp"></tbody></table>
+      </div>
+    </div>
+    <p class="note">原题只给出字母量。页面默认取 a = 2 m、b = 1 m、m = 1 kg、M = 1 kg、g = 9.8 m/s²，此时 M/m = 1 = b/(a−b)，正好满足第（3）问的条件，三个小问都能直接对照。选择“第（3）问”会按当前 a、b、m 自动设置 M = m·b/(a−b) 并跳到下降 b/2 的时刻（需要 a &gt; b）。</p>
+  </section>
+
+  <section class="card">
+    <h2>原题（2023 年湖南卷物理第 15 题）</h2>
+    <blockquote>
+      如图，质量为 M 的匀质凹槽放在光滑水平地面上，凹槽内有一个半椭圆形的光滑轨道，椭圆的半长轴和半短轴分别为 a 和 b，长轴水平，短轴竖直。质量为 m 的小球，初始时刻从椭圆轨道长轴的右端点由静止开始下滑。以初始时刻椭圆中心的位置为坐标原点，在竖直平面内建立固定于地面的直角坐标系 xOy，椭圆长轴位于 x 轴上。整个过程凹槽不翻转，重力加速度为 g。（1）小球第一次运动到轨道最低点时，求凹槽的速度大小以及凹槽相对于初始时刻运动的距离；（2）在平面直角坐标系 xOy 中，求出小球运动的轨迹方程；（3）若 M/m = b/(a−b)，求小球下降 h = b/2 高度时，小球相对于地面的速度大小（结果用 a、b 及 g 表示）。
+      <footer>—— 湖南省 2023 年普通高中学业水平选择性考试 物理</footer>
+    </blockquote>
+    <p class="note">示意图：凹槽的半椭圆轨道开口向上，小球初始位于右侧长轴端点；y 轴竖直向上穿过 O，x 轴沿长轴向右，右端点标 a。</p>
+  </section>
+
+  <section class="card deriv">
+    <h2>官方答案与核心推导</h2>
+    <table style="margin-top:8px">
+      <thead><tr><th>小问</th><th>官方答案</th></tr></thead>
+      <tbody>
+        <tr><td>（1）凹槽速度大小</td><td><span class="sqrt"><span class="sign">√</span><span class="rad"><span class="frac"><span class="n">2<i>m</i><sup>2</sup><i>gb</i></span><span class="d"><i>M</i><sup>2</sup> + <i>Mm</i></span></span></span></span></td></tr>
+        <tr><td>（1）凹槽相对初始时刻运动的距离</td><td><span class="frac"><span class="n"><i>ma</i></span><span class="d"><i>M</i> + <i>m</i></span></span></td></tr>
+        <tr><td>（2）小球轨迹方程</td><td><span class="frac"><span class="n">[<i>x</i>(<i>M</i> + <i>m</i>) − <i>ma</i>]<sup>2</sup></span><span class="d"><i>M</i><sup>2</sup><i>a</i><sup>2</sup></span></span> + <span class="frac"><span class="n"><i>y</i><sup>2</sup></span><span class="d"><i>b</i><sup>2</sup></span></span> = 1</td></tr>
+        <tr><td>（3）下降 b/2 时小球相对地面的速度大小</td><td>2<i>b</i><span class="sqrt"><span class="sign">√</span><span class="rad"><span class="frac"><span class="n"><i>g</i></span><span class="d"><i>a</i> + 3<i>b</i></span></span></span></span></td></tr>
+      </tbody>
+    </table>
+
+    <p>（1）系统水平方向动量守恒，机械能守恒。以向左为正，最低点时小球速度水平：</p>
+    <div class="eq">
+      <span>0 = <i>mv</i><sub>1</sub> − <i>Mv</i><sub>2</sub>，</span>
+      <span><i>mgb</i> = <span class="frac"><span class="n">1</span><span class="d">2</span></span><i>mv</i><sub>1</sub><sup>2</sup> + <span class="frac"><span class="n">1</span><span class="d">2</span></span><i>Mv</i><sub>2</sub><sup>2</sup></span>
+      <span>⇒ <i>v</i><sub>2</sub> = <span class="sqrt"><span class="sign">√</span><span class="rad"><span class="frac"><span class="n">2<i>m</i><sup>2</sup><i>gb</i></span><span class="d"><i>M</i><sup>2</sup> + <i>Mm</i></span></span></span></span></span>
+    </div>
+    <p>水平动量始终为零，所以任意时刻 <i>m</i>·<i>x</i><sub>1</sub> = <i>M</i>·<i>x</i><sub>2</sub>（<i>x</i><sub>1</sub>、<i>x</i><sub>2</sub> 为小球和凹槽相对地面移动的距离）。到最低点时 <i>x</i><sub>1</sub> + <i>x</i><sub>2</sub> = <i>a</i>，故 <i>x</i><sub>2</sub> = <span class="frac"><span class="n"><i>ma</i></span><span class="d"><i>M</i> + <i>m</i></span></span>。</p>
+
+    <p>（2）设凹槽向右移动 Δ<i>x</i>，则 <i>m</i>(<i>a</i> − <i>x</i>) = <i>M</i>·Δ<i>x</i>。小球始终在凹槽的椭圆上，椭圆中心已移到 Δ<i>x</i>：</p>
+    <div class="eq">
+      <span><span class="frac"><span class="n">(<i>x</i> − Δ<i>x</i>)<sup>2</sup></span><span class="d"><i>a</i><sup>2</sup></span></span> + <span class="frac"><span class="n"><i>y</i><sup>2</sup></span><span class="d"><i>b</i><sup>2</sup></span></span> = 1</span>
+      <span>⇒ <span class="frac"><span class="n">[<i>x</i>(<i>M</i> + <i>m</i>) − <i>ma</i>]<sup>2</sup></span><span class="d"><i>M</i><sup>2</sup><i>a</i><sup>2</sup></span></span> + <span class="frac"><span class="n"><i>y</i><sup>2</sup></span><span class="d"><i>b</i><sup>2</sup></span></span> = 1</span>
+    </div>
+
+    <p>（3）代入 <i>M</i>/<i>m</i> = <i>b</i>/(<i>a</i> − <i>b</i>)，轨迹化为以 (<i>a</i> − <i>b</i>, 0) 为圆心、<i>b</i> 为半径的圆。下降 <i>b</i>/2 时，速度与水平方向成 60°，于是：</p>
+    <div class="eq">
+      <span>[<i>x</i> − (<i>a</i> − <i>b</i>)]<sup>2</sup> + <i>y</i><sup>2</sup> = <i>b</i><sup>2</sup>，</span>
+      <span>0 = <i>mv</i><sub>3</sub> cos60° − <i>Mv</i><sub>4</sub>，</span>
+      <span><i>mg</i><span class="frac"><span class="n"><i>b</i></span><span class="d">2</span></span> = <span class="frac"><span class="n">1</span><span class="d">2</span></span><i>mv</i><sub>3</sub><sup>2</sup> + <span class="frac"><span class="n">1</span><span class="d">2</span></span><i>Mv</i><sub>4</sub><sup>2</sup></span>
+      <span>⇒ <i>v</i><sub>3</sub> = 2<i>b</i><span class="sqrt"><span class="sign">√</span><span class="rad"><span class="frac"><span class="n"><i>g</i></span><span class="d"><i>a</i> + 3<i>b</i></span></span></span></span></span>
+    </div>
+    <p>模拟用椭圆参数 θ 作为广义坐标，由拉格朗日方程得到 θ 的运动方程，再用四阶龙格–库塔法（RK4）积分。小球位置 <i>x</i> = <span class="frac"><span class="n"><i>a</i>(<i>m</i> + <i>M</i> cosθ)</span><span class="d"><i>M</i> + <i>m</i></span></span>，<i>y</i> = −<i>b</i> sinθ。数值结果与上表答案一致：默认参数下最低点凹槽速度 3.130495 m/s，位移 1.000000 m，下降 b/2 时小球速率 2.800000 m/s。</p>
+  </section>
+</main>
+
+<footer class="bottom">单文件 HTML，无任何外部依赖，可离线打开。代码以 MIT 协议开源；题目文字来自 2023 年湖南省普通高中学业水平选择性考试物理第 15 题，仅用于学习交流。</footer>
+
+<script>
+"use strict";
+
+// ---------- 物理模型：2023 湖南卷物理第 15 题（可动半椭圆凹槽 + 小球） ----------
+// 以椭圆参数 θ 为广义坐标：小球相对凹槽（椭圆中心）的位置为 (a cosθ, −b sinθ)，θ 从 0（右端点）增大到 π（左端点）。
+// 系统水平动量守恒，消去凹槽位置后得到单自由度拉格朗日方程，用 RK4 积分。
+const G = 9.8;
+function inertia(p, th) {
+  const mu = (p.M * p.m) / (p.M + p.m);
+  return mu * p.a * p.a * Math.sin(th) ** 2 + p.m * p.b * p.b * Math.cos(th) ** 2;
+}
+function dInertia(p, th) {
+  const mu = (p.M * p.m) / (p.M + p.m);
+  return 2 * (mu * p.a * p.a - p.m * p.b * p.b) * Math.sin(th) * Math.cos(th);
+}
+function acc(p, s) {
+  return (p.m * p.g * p.b * Math.cos(s.th) - 0.5 * dInertia(p, s.th) * s.om * s.om) / inertia(p, s.th);
+}
+function rk4(p, s, h) {
+  const f = (q) => ({ dth: q.om, dom: acc(p, q) });
+  const k1 = f(s);
+  const k2 = f({ th: s.th + 0.5 * h * k1.dth, om: s.om + 0.5 * h * k1.dom });
+  const k3 = f({ th: s.th + 0.5 * h * k2.dth, om: s.om + 0.5 * h * k2.dom });
+  const k4 = f({ th: s.th + h * k3.dth, om: s.om + h * k3.dom });
+  return { th: s.th + (h / 6) * (k1.dth + 2 * k2.dth + 2 * k3.dth + k4.dth), om: s.om + (h / 6) * (k1.dom + 2 * k2.dom + 2 * k3.dom + k4.dom) };
+}
+// 轨道对小球的支持力：远离最低点时由小球水平方向牛顿定律 N sinφ = m a_x 得到（φ 为轨道切线与水平方向夹角）；
+// 最低点附近 sinφ → 0，改用竖直方向 N − mg = m a_y。
+function normal(p, s) {
+  const al = acc(p, s);
+  const r = p.M / (p.M + p.m);
+  const ax = -r * p.a * (Math.cos(s.th) * s.om * s.om + Math.sin(s.th) * al);
+  if (Math.abs(Math.cos(s.th)) < 0.2) {
+    const ay = -p.b * (-Math.sin(s.th) * s.om * s.om + Math.cos(s.th) * al);
+    return p.m * (p.g + ay);
+  }
+  return (-p.m * ax * Math.hypot(p.a * Math.sin(s.th), p.b * Math.cos(s.th))) / (p.b * Math.cos(s.th));
+}
+function observe(p, s, t) {
+  const r = p.M / (p.M + p.m);
+  return {
+    t, th: s.th, om: s.om,
+    x: (p.a * (p.m + p.M * Math.cos(s.th))) / (p.M + p.m),
+    y: -p.b * Math.sin(s.th),
+    vx: -r * p.a * Math.sin(s.th) * s.om,
+    vy: -p.b * Math.cos(s.th) * s.om,
+    Xc: (p.m * p.a * (1 - Math.cos(s.th))) / (p.M + p.m),
+    Vc: (p.m * p.a * Math.sin(s.th) * s.om) / (p.M + p.m),
+    N: normal(p, s),
+  };
+}
+// 系统机械能（以初始势能为零）
+function energy(p, s) {
+  return 0.5 * inertia(p, s.th) * s.om * s.om - p.m * p.g * p.b * Math.sin(s.th);
+}
+function lerpObs(A, B, f) {
+  const L = (u, v) => u + (v - u) * f;
+  const o = {};
+  for (const k of ["t", "th", "om", "x", "y", "vx", "vy", "Xc", "Vc", "N"]) o[k] = L(A[k], B[k]);
+  return o;
+}
+// 积分步长 h = 2.5e-5 s，每 stride = 10 步保存一个样本（样本间隔 2.5e-4 s），关键事件用完整步长的相邻状态插值。
+const H_STEP = 2.5e-5;
+const STRIDE = 10;
+function simulate(p) {
+  const h = H_STEP;
+  const stride = STRIDE;
+  const dt = h * stride;
+  let s = { th: 0, om: 0 };
+  let t = 0;
+  const samples = [observe(p, s, 0)];
+  let tBottom = -1, tHalf = -1, tLeft = -1, period = -1;
+  let bottom = null, half = null, left = null;
+  let prevS = s, prev = samples[0];
+  let maxN = 0, maxE = 0, finite = true;
+  let k = 0;
+  const E0 = energy(p, s);
+  const Escale = p.m * p.g * p.b;
+  while (t < 60) {
+    s = rk4(p, s, h); t += h; k++;
+    const cur = observe(p, s, t);
+    if (!Number.isFinite(cur.N) || !Number.isFinite(cur.th)) finite = false;
+    maxN = Math.max(maxN, Math.abs(cur.N));
+    maxE = Math.max(maxE, Math.abs(energy(p, s) - E0) / Escale);
+    if (tBottom < 0 && prev.th < Math.PI / 2 && cur.th >= Math.PI / 2) {
+      tBottom = prev.t + (cur.t - prev.t) * (Math.PI / 2 - prev.th) / (cur.th - prev.th);
+      bottom = observe(p, { th: Math.PI / 2, om: prevS.om + (s.om - prevS.om) * (Math.PI / 2 - prev.th) / (cur.th - prev.th) }, tBottom);
+    }
+    if (tHalf < 0 && prev.y > -p.b / 2 && cur.y <= -p.b / 2) {
+      const f = (-p.b / 2 - prev.y) / (cur.y - prev.y);
+      tHalf = prev.t + (cur.t - prev.t) * f;
+      half = observe(p, { th: prevS.th + (s.th - prevS.th) * f, om: prevS.om + (s.om - prevS.om) * f }, tHalf);
+    }
+    if (tBottom > 0 && tLeft < 0 && prev.om > 0 && cur.om <= 0) {
+      const f = prev.om / (prev.om - cur.om);
+      tLeft = prev.t + (cur.t - prev.t) * f;
+      left = observe(p, { th: prevS.th + (s.th - prevS.th) * f, om: 0 }, tLeft);
+    }
+    if (tLeft > 0 && prev.om < 0 && cur.om >= 0) {
+      period = prev.t + (cur.t - prev.t) * (-prev.om) / (cur.om - prev.om);
+      cur.t = period;
+      samples.push(cur);
+      break;
+    }
+    if (k % stride === 0) samples.push(cur);
+    prev = cur; prevS = s;
+  }
+  if (period < 0) period = t;
+  return { samples, dt, period, tBottom, tHalf, tLeft, bottom, half, left, maxN, maxE, finite };
+}
+// 在样本之间线性插值取任意时刻的状态（用二分查找，兼容末尾不等间隔的样本）
+function at(sim, time) {
+  const arr = sim.samples;
+  const tt = Math.max(0, Math.min(time, sim.period));
+  let lo = 0, hi = arr.length - 1;
+  if (tt >= arr[hi].t) return arr[hi];
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid].t <= tt) lo = mid; else hi = mid;
+  }
+  const A = arr[lo], B = arr[hi];
+  const span = B.t - A.t;
+  const f = span > 0 ? Math.max(0, Math.min(1, (tt - A.t) / span)) : 0;
+  return lerpObs(A, B, f);
+}
+const DEFAULTS = { a: 2, b: 1, m: 1, M: 1, g: G };
+
+// ======================= 界面 =======================
+const $ = (id) => document.getElementById(id);
+const cv = $("sim");
+const state = {
+  p: Object.assign({}, DEFAULTS),
+  sim: null,
+  time: 0,
+  playing: false,
+  speed: 1,
+  preset: "free",
+  view: { trail: true, vel: true, force: false, anno: true },
+  width: 900,
+};
+
+// ---------- 主题 ----------
+const themeBtn = $("themeBtn");
+const sysDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+function effectiveDark() {
+  const t = document.documentElement.getAttribute("data-theme");
+  if (t === "dark") return true;
+  if (t === "light") return false;
+  return !!(sysDark && sysDark.matches);
+}
+function syncThemeBtn() { themeBtn.textContent = effectiveDark() ? "☀ 浅色" : "☾ 深色"; }
+try {
+  const saved = localStorage.getItem("hunan15-theme");
+  if (saved === "dark" || saved === "light") document.documentElement.setAttribute("data-theme", saved);
+} catch (e) { /* 本地存储不可用时忽略 */ }
+themeBtn.addEventListener("click", () => {
+  const next = effectiveDark() ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("hunan15-theme", next); } catch (e) { /* 忽略 */ }
+  syncThemeBtn();
+  draw();
+});
+if (sysDark && sysDark.addEventListener) sysDark.addEventListener("change", () => { syncThemeBtn(); draw(); });
+
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+// ---------- 绘图 ----------
+function draw() {
+  const ctx = cv.getContext("2d");
+  if (!ctx || !state.sim) return;
+  const p = state.p;
+  const W = state.width;
+  const narrow = W < 560;
+  const Hc = narrow ? 380 : 500;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.floor(W * dpr);
+  cv.height = Math.floor(Hc * dpr);
+  cv.style.height = Hc + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const colBall = cssVar("--ball");
+  const colTrail = cssVar("--trail");
+  const colGroove = cssVar("--groove");
+  const ink = cssVar("--text");
+  const ink2 = cssVar("--text-2");
+  const ink3 = cssVar("--text-3");
+  const line = cssVar("--border");
+  const fill = cssVar("--fill");
+  const font = '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+
+  const wall = 0.18 * Math.max(p.a, p.b);
+  const XcMax = (2 * p.m * p.a) / (p.M + p.m);
+  const xMin = -p.a - wall - 0.35;
+  const xMax = Math.max(p.a, XcMax + p.a) + wall + 0.35;
+  const yTop = 0.55 * Math.max(p.a, p.b) * 0.6 + 0.3;
+  const yBot = -p.b - 0.55;
+  const padL = 30, padR = 16, padT = 12, padB = 16;
+  const s = Math.min((W - padL - padR) / (xMax - xMin), (Hc - padT - padB) / (yTop - yBot));
+  const ox = padL - xMin * s + Math.max(0, (W - padL - padR - (xMax - xMin) * s) / 2);
+  const oy = padT + yTop * s;
+  const X = (x) => ox + x * s;
+  const Y = (y) => oy - y * s;
+
+  ctx.clearRect(0, 0, W, Hc);
+  ctx.font = "12px " + font;
+  ctx.lineWidth = 1;
+
+  const sim = state.sim;
+  const o = at(sim, state.time);
+  const exam3 = isExam3(p);
+
+  // 地面
+  ctx.strokeStyle = ink2;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(X(xMin), Y(-p.b - 0.3)); ctx.lineTo(X(xMax), Y(-p.b - 0.3)); ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = line;
+  for (let gx = xMin; gx < xMax; gx += 0.15) { ctx.beginPath(); ctx.moveTo(X(gx), Y(-p.b - 0.3)); ctx.lineTo(X(gx) - 6, Y(-p.b - 0.3) + 6); ctx.stroke(); }
+  ctx.fillStyle = ink3;
+  ctx.textAlign = "left";
+  ctx.fillText("光滑水平地面", X(xMin) + 4, Y(-p.b - 0.3) - 6);
+
+  // 固定于地面的坐标轴
+  ctx.strokeStyle = ink3;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(X(xMin), Y(0)); ctx.lineTo(X(xMax), Y(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X(0), Y(yTop)); ctx.lineTo(X(0), Y(-p.b - 0.3)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = ink2;
+  ctx.textAlign = "left";
+  ctx.fillText("x", X(xMax) - 10, Y(0) - 6);
+  ctx.fillText("y", X(0) + 5, Y(yTop) + 10);
+  ctx.beginPath(); ctx.arc(X(0), Y(0), 3, 0, Math.PI * 2); ctx.fillStyle = ink2; ctx.fill();
+  ctx.fillText("O", X(0) - 14, Y(0) - 6);
+
+  // 凹槽（向右移动 Xc）
+  const Xc = o.Xc;
+  const gl = Xc - p.a - wall, gr = Xc + p.a + wall, gTop = 0, gBot = -p.b - 0.3;
+  ctx.beginPath();
+  ctx.moveTo(X(gl), Y(gBot));
+  ctx.lineTo(X(gl), Y(gTop));
+  ctx.lineTo(X(Xc - p.a), Y(gTop));
+  for (let i = 0; i <= 80; i++) {
+    const th = Math.PI - (Math.PI * i) / 80;
+    ctx.lineTo(X(Xc + p.a * Math.cos(th)), Y(-p.b * Math.sin(th)));
+  }
+  ctx.lineTo(X(gr), Y(gTop));
+  ctx.lineTo(X(gr), Y(gBot));
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = ink2;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  // 轨道表面高亮
+  ctx.strokeStyle = colGroove;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i <= 80; i++) {
+    const th = Math.PI - (Math.PI * i) / 80;
+    const xx = X(Xc + p.a * Math.cos(th)), yy = Y(-p.b * Math.sin(th));
+    if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+  }
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.fillStyle = ink2;
+  ctx.textAlign = "center";
+  ctx.fillText("凹槽 M", X(Xc - p.a - wall / 2), Y(gBot + 0.12));
+  // 随凹槽移动的椭圆中心
+  ctx.fillStyle = ink3;
+  ctx.beginPath(); ctx.arc(X(Xc), Y(0), 2.5, 0, Math.PI * 2); ctx.fill();
+
+  // 小球相对地面的理论轨迹
+  if (state.view.anno) {
+    ctx.strokeStyle = ink3;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const th = (Math.PI * i) / 120;
+      const xx = (p.a * (p.m + p.M * Math.cos(th))) / (p.M + p.m);
+      const yy = -p.b * Math.sin(th);
+      if (i === 0) ctx.moveTo(X(xx), Y(yy)); else ctx.lineTo(X(xx), Y(yy));
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const xBottom = (p.m * p.a) / (p.M + p.m);
+    ctx.fillStyle = ink2;
+    ctx.beginPath(); ctx.arc(X(xBottom), Y(-p.b), 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.textAlign = "center";
+    ctx.fillText("最低点", X(xBottom), Y(-p.b) + 16);
+    ctx.beginPath(); ctx.arc(X(p.a), Y(0), 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillText("起点 (a, 0)", X(p.a), Y(0) - 10);
+    // a 的尺寸标注
+    ctx.strokeStyle = ink3;
+    const ay = Y(yTop - 0.12);
+    ctx.beginPath(); ctx.moveTo(X(0), ay); ctx.lineTo(X(p.a), ay); ctx.moveTo(X(0), ay - 4); ctx.lineTo(X(0), ay + 4); ctx.moveTo(X(p.a), ay - 4); ctx.lineTo(X(p.a), ay + 4); ctx.stroke();
+    ctx.fillText("a = " + p.a.toFixed(2) + " m", X(p.a / 2), ay - 5);
+  }
+
+  // 第（3）问：轨迹是以 (a−b, 0) 为圆心、b 为半径的圆；标出下降 b/2 的位置
+  if (exam3 && state.view.anno) {
+    const cx = p.a - p.b;
+    ctx.fillStyle = ink2;
+    ctx.beginPath(); ctx.arc(X(cx), Y(0), 3, 0, Math.PI * 2); ctx.fill();
+    ctx.textAlign = "center";
+    ctx.fillText("圆心 (a−b, 0)", X(cx), Y(0) - 8);
+    const px = cx + (Math.sqrt(3) / 2) * p.b, py = -p.b / 2;
+    ctx.strokeStyle = ink3;
+    ctx.beginPath(); ctx.moveTo(X(cx), Y(0)); ctx.lineTo(X(px), Y(py)); ctx.stroke();
+    ctx.fillStyle = ink2;
+    ctx.textAlign = "left";
+    ctx.fillText("b", X((cx + px) / 2) + 4, Y(py / 2) + 2);
+    ctx.fillStyle = colTrail;
+    ctx.beginPath(); ctx.arc(X(px), Y(py), 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = ink2;
+    ctx.fillText("下降 h = b/2", X(px) + 8, Y(py) + 4);
+    // 过该点的水平参考线（用于看出速度方向与水平方向成 60°），向左延伸 0.6 m
+    ctx.strokeStyle = ink3;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(X(px), Y(py)); ctx.lineTo(X(px - 0.6), Y(py)); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 截至当前时刻的小球轨迹
+  if (state.view.trail) {
+    ctx.strokeStyle = colTrail;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    const arr = sim.samples;
+    ctx.moveTo(X(arr[0].x), Y(arr[0].y));
+    for (let i = 1; i < arr.length; i++) {
+      if (arr[i].t > state.time) break;
+      ctx.lineTo(X(arr[i].x), Y(arr[i].y));
+    }
+    ctx.lineTo(X(o.x), Y(o.y));
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+
+  // 小球
+  const rr = Math.max(5, Math.min(11, 0.05 * s));
+  ctx.fillStyle = colBall;
+  ctx.beginPath(); ctx.arc(X(o.x), Y(o.y), rr, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = ink;
+  ctx.font = "600 13px " + font;
+  ctx.textAlign = "center";
+  ctx.fillText("m", X(o.x), Y(o.y) - rr - 5);
+  ctx.font = "12px " + font;
+
+  const arrow = (x1, y1, x2, y2, col, label) => {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 3) return;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const an = Math.atan2(dy, dx);
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 8 * Math.cos(an - 0.4), y2 - 8 * Math.sin(an - 0.4));
+    ctx.lineTo(x2 - 8 * Math.cos(an + 0.4), y2 - 8 * Math.sin(an + 0.4));
+    ctx.closePath(); ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.font = "12px " + font;
+    if (label) { ctx.textAlign = dx >= 0 ? "left" : "right"; ctx.fillText(label, x2 + (dx >= 0 ? 4 : -4), y2 + (dy > 0 ? 12 : -4)); }
+  };
+
+  if (state.view.vel) {
+    const vs = 22; // px per m/s
+    arrow(X(o.x), Y(o.y), X(o.x) + o.vx * vs, Y(o.y) - o.vy * vs, colBall, "v");
+    const gx = X(Xc), gy = Y(-p.b - 0.15);
+    arrow(gx, gy, gx + o.Vc * vs, gy, colGroove, "v凹槽");
+  }
+  if (state.view.force) {
+    const fs = 14 / Math.max(0.2, p.m * p.g) * 1.2; // px per N
+    arrow(X(o.x), Y(o.y), X(o.x), Y(o.y) + p.m * p.g * fs * 1.6, ink3, "mg");
+    // 支持力方向：垂直于轨道，指向凹槽内部（向上）
+    const nlen = Math.hypot(p.b * Math.cos(o.th), p.a * Math.sin(o.th));
+    const nx = (-p.b * Math.cos(o.th)) / nlen;
+    const ny = (p.a * Math.sin(o.th)) / nlen;
+    const nl = Math.max(0, o.N) * fs * 1.6;
+    arrow(X(o.x), Y(o.y), X(o.x) + nx * nl, Y(o.y) - ny * nl, colGroove, "N");
+  }
+}
+
+function isExam3(p) { return p.a > p.b && Math.abs(p.M / p.m - p.b / (p.a - p.b)) < 1e-6; }
+
+// ---------- 实时数据 ----------
+function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+function updateTelemetry() {
+  const p = state.p, sim = state.sim;
+  const o = at(sim, state.time);
+  const f = (v, d) => v.toFixed(d === undefined ? 3 : d);
+  const speed = Math.hypot(o.vx, o.vy);
+  const goingRight = o.om < 0;
+  let stage = "";
+  if (o.t <= 1e-6) stage = "初始：小球在长轴右端点 (a, 0)，由静止释放";
+  else if (!goingRight && o.th < Math.PI / 2 - 1e-3) stage = "下滑：小球沿轨道向左下方运动，凹槽向右运动";
+  else if (!goingRight && o.th < Math.PI - 1e-3) stage = "过最低点后：小球向左上方运动，凹槽继续向右";
+  else if (goingRight && o.th > Math.PI / 2 + 1e-3) stage = "返回：小球沿轨道向右下方运动，凹槽向左返回";
+  else if (goingRight) stage = "返回：小球向右上方运动，凹槽继续向左返回";
+  else stage = "经过最低点或左端点";
+  $("stage").textContent = stage;
+  const traj = ((o.x * (p.M + p.m) - p.m * p.a) ** 2) / (p.M * p.M * p.a * p.a) + (o.y * o.y) / (p.b * p.b);
+  const rows = [
+    ["时间 t / s", f(o.t)],
+    ["小球位置 (x, y) / m", "(" + f(o.x) + ", " + f(o.y) + ")"],
+    ["小球速度 (vx, vy) / (m/s)", "(" + f(o.vx) + ", " + f(o.vy) + ")"],
+    ["小球相对地面速率 / (m/s)", f(speed)],
+    ["凹槽位移 / 速度", f(o.Xc) + " m / " + f(o.Vc) + " m/s"],
+    ["轨道支持力 N / N", f(Math.abs(o.N))],
+    ["轨迹方程左边（应为 1）", traj.toFixed(6)],
+  ];
+  $("tele").innerHTML = rows.map((r) => '<tr><td class="lab">' + esc(r[0]) + '</td><td class="num mono">' + esc(r[1]) + "</td></tr>").join("");
+
+  const v2 = Math.sqrt((2 * p.m * p.m * p.g * p.b) / (p.M * p.M + p.M * p.m));
+  const x2 = (p.m / (p.M + p.m)) * p.a;
+  const ratio = p.M / p.m;
+  const ratioExam = p.a > p.b ? p.b / (p.a - p.b) : NaN;
+  const v3 = 2 * p.b * Math.sqrt(p.g / (p.a + 3 * p.b));
+  const exam3 = isExam3(p);
+  const b = sim.bottom, h = sim.half;
+  const cmp = [
+    ["（1）最低点凹槽速度 √(2m²gb/(M²+Mm))", "公式 " + f(v2, 6) + " m/s" + (b ? " · 模拟 " + f(Math.abs(b.Vc), 6) + " m/s" : "")],
+    ["（1）最低点凹槽位移 ma/(M+m)", "公式 " + f(x2, 6) + " m" + (b ? " · 模拟 " + f(b.Xc, 6) + " m" : "")],
+    ["（3）M/m 与 b/(a−b)", f(ratio) + " / " + (isNaN(ratioExam) ? "— （a ≤ b 时不适用）" : f(ratioExam))],
+    ["（3）下降 b/2 时速率 2b√(g/(a+3b))", exam3 ? "公式 " + f(v3, 6) + " m/s" + (h ? " · 模拟 " + f(Math.hypot(h.vx, h.vy), 6) + " m/s" : "") : (p.a > p.b ? "仅在 M/m = b/(a−b) 时成立" : "a ≤ b 时第（3）问条件不成立")],
+  ];
+  $("cmp").innerHTML = cmp.map((r) => '<tr><td class="lab">' + esc(r[0]) + '</td><td class="num mono">' + esc(r[1]) + "</td></tr>").join("");
+  $("timeVal").textContent = state.time.toFixed(2) + " / " + sim.period.toFixed(2) + " s";
+  $("scrub").max = String(sim.period);
+  $("scrub").value = String(Math.min(state.time, sim.period));
+}
+
+function syncControls() {
+  const p = state.p;
+  for (const k of ["a", "b", "m", "M"]) {
+    $(k + "In").value = String(p[k]);
+    $(k + "Val").textContent = p[k].toFixed(k === "M" ? 2 : 1) + (k === "a" || k === "b" ? " m" : " kg");
+  }
+  $("playBtn").textContent = state.playing ? "❚❚ 暂停" : "▶ 播放";
+  const isDefault = Object.keys(DEFAULTS).every((k) => Math.abs(p[k] - DEFAULTS[k]) < 1e-9);
+  $("restoreBtn").disabled = isDefault;
+  document.querySelectorAll("#presets button").forEach((btn) => btn.classList.toggle("active", btn.dataset.preset === state.preset));
+  $("speedVal").textContent = state.speed.toFixed(1) + "×";
+}
+
+function render() { draw(); updateTelemetry(); syncControls(); }
+
+function recompute() { state.sim = simulate(state.p); }
+
+// ---------- 动画 ----------
+let raf = 0, last = 0;
+function tick(now) {
+  if (!state.playing) return;
+  const dt = Math.min(0.1, (now - last) / 1000) * state.speed;
+  last = now;
+  let nt = state.time + dt;
+  if (nt >= state.sim.period) nt = nt % state.sim.period;
+  state.time = nt;
+  draw(); updateTelemetry();
+  raf = requestAnimationFrame(tick);
+}
+function setPlaying(v) {
+  state.playing = v;
+  cancelAnimationFrame(raf);
+  if (v) { last = performance.now(); raf = requestAnimationFrame(tick); }
+  syncControls();
+}
+function setMsg(text) { const el = $("presetMsg"); el.hidden = !text; el.textContent = text || ""; }
+
+// ---------- 事件 ----------
+$("playBtn").addEventListener("click", () => setPlaying(!state.playing));
+$("resetBtn").addEventListener("click", () => { setPlaying(false); state.time = 0; render(); });
+$("restoreBtn").addEventListener("click", () => {
+  setPlaying(false); state.p = Object.assign({}, DEFAULTS); state.time = 0; state.preset = "free"; setMsg(""); recompute(); render();
+});
+$("speed").addEventListener("input", (e) => { state.speed = Number(e.target.value); syncControls(); });
+$("scrub").addEventListener("input", (e) => { setPlaying(false); state.time = Number(e.target.value); draw(); updateTelemetry(); });
+
+let pending = 0;
+for (const k of ["a", "b", "m", "M"]) {
+  $(k + "In").addEventListener("input", (e) => {
+    state.p[k] = Number(e.target.value);
+    setPlaying(false); state.time = 0; state.preset = "free"; setMsg("");
+    syncControls();
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => { recompute(); render(); });
+  });
+}
+
+document.querySelectorAll("#presets button").forEach((btn) => btn.addEventListener("click", () => {
+  const v = btn.dataset.preset;
+  state.preset = v;
+  setPlaying(false);
+  setMsg("");
+  if (v === "q3") {
+    const p = state.p;
+    if (p.a > p.b) {
+      const M = (p.m * p.b) / (p.a - p.b);
+      if (M > 8 || M < 0.2) setMsg("按第（3）问条件算出的 M = " + M.toFixed(2) + " kg 超出滑块范围 0.2–8 kg，已按该值计算。");
+      state.p = Object.assign({}, p, { M });
+      recompute();
+      state.time = state.sim.tHalf > 0 ? state.sim.tHalf : 0;
+    } else {
+      setMsg("当前 a ≤ b，条件 M/m = b/(a−b) 要求 a > b，无法设置第（3）问的参数；已跳到下降 b/2 的时刻，但官方答案 2b√(g/(a+3b)) 此时不适用。");
+      state.time = state.sim.tHalf > 0 ? state.sim.tHalf : 0;
+    }
+    render();
+    return;
+  }
+  if (v === "q1") { state.time = state.sim.tBottom > 0 ? state.sim.tBottom : 0; render(); return; }
+  state.time = 0;
+  render();
+}));
+$("leftBtn").addEventListener("click", () => { setPlaying(false); if (state.sim.tLeft >= 0) state.time = state.sim.tLeft; draw(); updateTelemetry(); });
+
+document.querySelectorAll("input[data-view]").forEach((inp) => inp.addEventListener("change", () => { state.view[inp.dataset.view] = inp.checked; draw(); }));
+
+if (typeof ResizeObserver !== "undefined") {
+  const ro = new ResizeObserver((entries) => {
+    for (const en of entries) {
+      const w = Math.max(260, Math.floor(en.contentRect.width));
+      if (w !== state.width) { state.width = w; draw(); }
+    }
+  });
+  ro.observe(cv);
+} else {
+  window.addEventListener("resize", () => { state.width = Math.max(260, Math.floor(cv.clientWidth)); draw(); });
+}
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); setPlaying(!state.playing); }
+});
+
+// ---------- 启动 ----------
+state.width = Math.max(260, Math.floor(cv.clientWidth || 900));
+syncThemeBtn();
+recompute();
+render();
+</script>
+</body>
+</html>

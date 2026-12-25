@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>布料与软体物理沙盒</title>
+<meta name="claude:search" content="布料与软体物理沙盒：基于 Verlet 积分的交互模拟。可以抓取、切割、吹风、引爆丝绸幕布、果冻球和吊桥。暗色舞台灯光风格。">
+<style>
+:root{color-scheme:dark;--ink:#e9ecf8;--dim:#8d95b5;--gold:#ffc77a;--glass:rgba(18,22,42,.72);--line:rgba(160,175,255,.16)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#04050b;color:var(--ink);font:13px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+canvas{position:fixed;inset:0;touch-action:none;cursor:crosshair}
+header,footer{position:fixed;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;pointer-events:none;padding:10px}
+header{top:0;padding-top:calc(10px + env(safe-area-inset-top,0px))}
+footer{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+h1{font:600 19px "Songti SC","Noto Serif SC",STSong,serif;letter-spacing:.14em;margin-right:8px;text-shadow:0 0 18px #7d8cff99}
+.g{display:flex;gap:2px;padding:4px;background:var(--glass);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px);pointer-events:auto;align-items:center}
+button{border:0;background:none;color:var(--dim);font:inherit;padding:8px 11px;border-radius:10px;cursor:pointer;white-space:nowrap}
+button:hover{color:var(--ink)}
+button.on{color:#1b1005;background:var(--gold);box-shadow:0 0 16px #ffb45c66}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold)}
+label{display:flex;gap:8px;align-items:center;padding:4px 10px;color:var(--dim)}
+input{width:110px;accent-color:var(--gold)}
+output{width:30px;color:var(--ink);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="物理模拟画布"></canvas>
+<header>
+<h1>布料与软体物理沙盒</h1>
+<div class="g" id="presets"><button data-p="silk">丝绸幕布</button><button data-p="jelly">果冻弹球</button><button data-p="bridge">吊桥风暴</button></div>
+</header>
+<footer>
+<div class="g" id="tools"><button data-t="grab">抓取</button><button data-t="cut">切割</button><button data-t="wind">吹风</button><button data-t="boom">爆炸</button></div>
+<div class="g"><button id="grav">重力：向下</button><button id="pause">暂停</button><button id="reset">重置</button></div>
+<div class="g"><label>风力<input id="wind" type="range" min="-100" max="100" value="18"><output id="wv">18</output></label></div>
+</footer>
+<script>
+"use strict";
+const cv=document.getElementById('c'),X=cv.getContext('2d'),$=id=>document.getElementById(id);
+const TAU=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const GRAV=[['向下',0,1],['向左',-1,0],['向上',0,-1],['向右',1,0],['零重力',0,0]];
+let W,H,top0,bot,bg,P=[],C=[],cells=[],balls=[],rocks=[],sparks=[],rings=[],trail=[],
+preset='silk',tool='grab',gi=0,paused=false,wind=18,T=0,acc=0,last=0,rockT=0;
+const ptr=new Map();
+
+function pt(x,y,pin){const p={x,y,px:x,py:y,pin:!!pin};P.push(p);return p}
+function link(a,b,k,tear,kind,slack){const c={a,b,l:Math.hypot(a.x-b.x,a.y-b.y)*(slack||1),k,tear,kind,s:0,dead:false};C.push(c);return c}
+function grid(nx,ny,pos,pinned,topRow){
+ const g=[],h=[],v=[];
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+  const n=j*nx+i;
+  g[n]=(j===0&&topRow)?topRow[i]:pt(...pos(i,j),pinned&&pinned(i,j));
+  if(i&&!(j===0&&topRow))h[n]=link(g[n-1],g[n],1,2.7,'cloth');
+  if(j)v[n]=link(g[n-nx],g[n],1,2.7,'cloth');
+ }
+ for(let j=1;j<ny;j++)for(let i=1;i<nx;i++){
+  const n=j*nx+i;
+  cells.push({p:[g[n-nx-1],g[n-nx],g[n],g[n-1]],e:[h[n-nx],v[n],h[n],v[n-1]].filter(Boolean),i,w:h[n].l});
+ }
+}
+const build={
+ silk(){
+  const w=Math.min(W*.86,900),h=(bot-top0)*.76,nx=clamp(w/15|0,24,50),ny=clamp(h/15|0,18,32);
+  const x0=(W-w)/2;
+  grid(nx,ny,(i,j)=>[x0+w*i/(nx-1),top0+12+h*j/(ny-1)],(i,j)=>!j&&(i%5===0||i===nx-1));
+ },
+ jelly(){
+  const R=clamp(Math.min(W,bot-top0)*.11,34,80),cols=Math.max(2,Math.min(4,W/(R*2.6)|0));
+  for(let n=0;n<7;n++){
+   const r=R*rnd(.75,1.15),cx=W*((n%cols)+.5)/cols+rnd(-15,15),cy=top0+R*1.3+(n/cols|0)*R*2.4;
+   const N=22,pts=[],q=[],es=[];
+   for(let i=0;i<N;i++){const a=i/N*TAU,x=Math.cos(a)*r,y=Math.sin(a)*r;q.push([x,y]);pts.push(pt(cx+x,cy+y))}
+   for(let i=0;i<N;i++){es.push(link(pts[i],pts[(i+1)%N],.5,3,'jelly'));link(pts[i],pts[(i+2)%N],.15,3,'hidden')}
+   balls.push({pts,q,es,r,hue:[335,172,265,38,205,95,300][n],broken:false,cx,cy});
+  }
+ },
+ bridge(){
+  const N=clamp(W/26|0,18,40),y=top0+(bot-top0)*.56,x0=W*.04,dx=W*.92/(N-1),deck=[],rail=[];
+  for(let i=0;i<N;i++){const end=!i||i===N-1;deck.push(pt(x0+i*dx,y,end));rail.push(pt(x0+i*dx,y-64,end))}
+  for(let i=1;i<N;i++){link(deck[i-1],deck[i],1,2,'plank',1.012);link(rail[i-1],rail[i],1,2,'rope',1.012)}
+  for(let i=1;i<N-1;i+=2)link(rail[i],deck[i],.8,2.2,'rope');
+  grid(N,7,(i,j)=>[x0+i*dx,y+j*Math.min(17,(bot-y)/9)],null,deck);
+  rockT=1;
+ }
+};
+function load(name){
+ preset=name;P=[];C=[];cells=[];balls=[];rocks=[];sparks=[];rings=[];ptr.clear();
+ build[name]();mark('presets','p',name);
+}
+function mark(box,key,val){for(const b of $(box).children){b.classList.toggle('on',b.dataset[key]===val);b.setAttribute('aria-pressed',b.dataset[key]===val)}}
+
+function step(){
+ T+=1/120;
+ const g=GRAV[gi],gx=g[1]*.085,gy=g[2]*.085;
+ const gust=(.65+.35*Math.sin(T*1.7)+.25*Math.sin(T*4.3))*(preset==='bridge'?1.8:1);
+ const wf=wind/100*.055*gust;
+ for(const p of P){
+  if(p.pin)continue;
+  const vx=(p.x-p.px)*.994,vy=(p.y-p.py)*.994;
+  p.px=p.x;p.py=p.y;
+  p.x+=vx+gx+wf*(.7+.6*Math.sin(p.y*.024+T*3+p.x*.011));
+  p.y+=vy+gy+wf*.3*Math.sin(p.x*.031-T*4);
+ }
+ for(const q of ptr.values()){
+  if(q.tool==='grab')for(const h of q.held){h.p.x+=(q.x+h.dx-h.p.x)*.5;h.p.y+=(q.y+h.dy-h.p.y)*.5}
+  if(q.tool==='wind')blow(q);
+ }
+ for(let it=0;it<4;it++)for(const c of C){
+  if(c.dead)continue;
+  const a=c.a,b=c.b,dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||.001;
+  if(!it){c.s=d/c.l-1;if(d>c.l*c.tear){c.dead=true;spark((a.x+b.x)/2,(a.y+b.y)/2,3,35);continue}}
+  if(c.kind!=='jelly'&&c.kind!=='hidden'&&d<c.l&&c.kind!=='plank'&&d>c.l*.9)continue;
+  const wa=a.pin?0:1,wb=b.pin?0:1;if(!wa&&!wb)continue;
+  const f=(d-c.l)/d*c.k/(wa+wb);
+  a.x+=dx*f*wa;a.y+=dy*f*wa;b.x-=dx*f*wb;b.y-=dy*f*wb;
+ }
+ for(const b of balls)shape(b);
+ collideBalls();
+ if(preset==='bridge')storm(gx,gy,wf);
+ for(const p of P){
+  if(p.pin)continue;
+  if(p.x<4){p.x=4;p.py+=(p.y-p.py)*.2}else if(p.x>W-4){p.x=W-4;p.py+=(p.y-p.py)*.2}
+  if(p.y<4)p.y=4;else if(p.y>bot){p.y=bot;p.px+=(p.x-p.px)*.25}
+ }
+}
+function shape(b){
+ if(b.broken||(b.broken=b.es.some(e=>e.dead)))return;
+ let cx=0,cy=0,s=0,c=0;const n=b.pts.length;
+ for(const p of b.pts){cx+=p.x/n;cy+=p.y/n}
+ b.pts.forEach((p,i)=>{const[x,y]=b.q[i],u=p.x-cx,v=p.y-cy;c+=x*u+y*v;s+=x*v-y*u});
+ const a=Math.atan2(s,c),co=Math.cos(a),si=Math.sin(a);
+ b.pts.forEach((p,i)=>{const[x,y]=b.q[i];p.x+=(cx+x*co-y*si-p.x)*.022;p.y+=(cy+x*si+y*co-p.y)*.022});
+ b.cx=cx;b.cy=cy;
+}
+function collideBalls(){
+ for(const A of balls)for(const B of balls){
+  if(A===B||A.broken||B.broken||Math.hypot(A.cx-B.cx,A.cy-B.cy)>(A.r+B.r)*1.7)continue;
+  const Q=B.pts;
+  for(const p of A.pts){
+   let inside=false,best=1e9,e;
+   for(let i=0,j=Q.length-1;i<Q.length;j=i++){
+    const a=Q[j],b=Q[i];
+    if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+    const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+    const ox=a.x+dx*t-p.x,oy=a.y+dy*t-p.y,d=ox*ox+oy*oy;
+    if(d<best){best=d;e={a,b,t,ox,oy}}
+   }
+   if(!inside)continue;
+   const ox=e.ox*.45,oy=e.oy*.45;
+   p.x+=ox;p.y+=oy;
+   e.a.x-=ox*(1-e.t);e.a.y-=oy*(1-e.t);e.b.x-=ox*e.t;e.b.y-=oy*e.t;
+  }
+ }
+}
+function storm(gx,gy,wf){
+ if((rockT-=1/120)<0&&rocks.length<9){
+  rockT=rnd(.8,1.9);
+  const r=rnd(9,23),x=rnd(W*.15,W*.85),y=gi===2?bot-r:-r;
+  rocks.push({x,y,px:x-rnd(-1,1),py:y,r,a:rnd(0,TAU),v:Array.from({length:9},()=>rnd(.78,1.12))});
+ }
+ for(const k of rocks){
+  const vx=(k.x-k.px)*.998,vy=(k.y-k.py)*.998;k.px=k.x;k.py=k.y;
+  k.x+=vx+gx+wf*.12;k.y+=vy+gy;k.a+=vx/k.r;
+  for(const c of C){
+   if(c.dead||c.kind!=='plank')continue;
+   const a=c.a,b=c.b,dx=b.x-a.x,dy=b.y-a.y,t=clamp(((k.x-a.x)*dx+(k.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+   const ox=k.x-a.x-dx*t,oy=k.y-a.y-dy*t,d=Math.hypot(ox,oy),o=k.r+4-d;
+   if(o<=0||!d)continue;
+   const ux=ox/d*o,uy=oy/d*o,m=clamp(k.r/28,.3,.75);
+   k.x+=ux*(1-m);k.y+=uy*(1-m);
+   if(!a.pin){a.x-=ux*m*(1-t);a.y-=uy*m*(1-t)}
+   if(!b.pin){b.x-=ux*m*t;b.y-=uy*m*t}
+  }
+ }
+ rocks=rocks.filter(k=>k.y<H+60&&k.y>-90&&k.x>-60&&k.x<W+60);
+}
+function push(o,dx,dy){if(!o.pin){o.x+=dx;o.y+=dy}}
+function blow(q){
+ const vx=clamp(q.vx,-30,30),vy=clamp(q.vy,-30,30);
+ for(const o of P.concat(rocks)){
+  const dx=o.x-q.x,dy=o.y-q.y,d=Math.hypot(dx,dy);if(d>130)continue;
+  const f=1-d/130;
+  push(o,f*(vx*.022+dx/(d+1)*.11),f*(vy*.022+dy/(d+1)*.11));
+ }
+ if(Math.random()<.5)sparks.push({x:q.x+rnd(-40,40),y:q.y+rnd(-40,40),vx:vx*.3+rnd(-1,1),vy:vy*.3+rnd(-1,1),t:.6,h:200});
+}
+function spark(x,y,n,h){for(let i=0;i<n&&sparks.length<350;i++){const a=rnd(0,TAU),v=rnd(1,6);sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:rnd(.3,1),h})}}
+function boom(x,y){
+ const R=150;
+ for(const c of C)if(c.kind==='cloth'&&Math.hypot((c.a.x+c.b.x)/2-x,(c.a.y+c.b.y)/2-y)<20)c.dead=true;
+ for(const o of P.concat(rocks)){
+  const dx=o.x-x,dy=o.y-y,d=Math.hypot(dx,dy);if(d>R||!d)continue;
+  const f=(1-d/R)*11/d;push(o,dx*f,dy*f);
+ }
+ spark(x,y,60,30);rings.push({x,y,t:1});
+}
+function cross(a,b,c,d){const s=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);return s(a,b,c)*s(a,b,d)<0&&s(c,d,a)*s(c,d,b)<0}
+function slash(a,b){
+ for(const c of C)if(!c.dead&&cross(a,b,c.a,c.b)){c.dead=true;if(c.kind!=='hidden')spark((c.a.x+c.b.x)/2,(c.a.y+c.b.y)/2,1,45)}
+ trail.push({a,b,t:1});
+}
+
+function line(a,b){X.moveTo(a.x,a.y);X.lineTo(b.x,b.y)}
+function drawCloth(){
+ const m=new Map();
+ for(const q of cells){
+  if(q.e.some(e=>e.dead))continue;
+  const[a,b,c,d]=q.p;
+  let s=0;for(const e of q.e)s=Math.max(s,e.s);
+  const t=clamp((s-.05)*2.6,0,1)*7+.5|0;
+  const w=Math.hypot(b.x-a.x,b.y-a.y)/q.w;
+  const L=clamp(.45+.3*Math.sin(q.i*.8)+(w-1)*1.4+(d.x-a.x)/(Math.abs(d.y-a.y)+6)*.7,0,1)*13+.5|0;
+  const key=t*20+L;let p=m.get(key);if(!p)m.set(key,p=new Path2D());
+  p.moveTo(a.x,a.y);p.lineTo(b.x,b.y);p.lineTo(c.x,c.y);p.lineTo(d.x,d.y);p.closePath();
+ }
+ X.lineWidth=.7;
+ for(const[k,p]of m){
+  const t=(k/20|0)/7,L=(k%20)/13,base=preset==='bridge'?196:226;
+  X.fillStyle=X.strokeStyle=`hsl(${base+(390-base)*t} ${62+t*30}% ${13+L*L*50+t*10}%)`;
+  X.fill(p);X.stroke(p);
+ }
+ X.beginPath();
+ for(const c of C)if(!c.dead&&c.kind==='cloth')line(c.a,c.b);
+ X.strokeStyle='rgba(190,205,255,.09)';X.stroke();
+}
+function drawBalls(){
+ for(const b of balls){
+  const p=b.pts,n=p.length;
+  if(b.broken){X.beginPath();for(const e of b.es)if(!e.dead)line(e.a,e.b);X.strokeStyle=`hsl(${b.hue} 90% 68%)`;X.lineWidth=5;X.lineCap='round';X.stroke();continue}
+  let s=0;for(const e of b.es)s+=Math.abs(e.s)/n;
+  const t=clamp(s*5,0,1),h=b.hue+((((35-b.hue)%360)+540)%360-180)*t;
+  X.beginPath();X.moveTo((p[n-1].x+p[0].x)/2,(p[n-1].y+p[0].y)/2);
+  for(let i=0;i<n;i++){const a=p[i],c=p[(i+1)%n];X.quadraticCurveTo(a.x,a.y,(a.x+c.x)/2,(a.y+c.y)/2)}
+  const g=X.createRadialGradient(b.cx-b.r*.35,b.cy-b.r*.45,2,b.cx,b.cy,b.r*1.15);
+  g.addColorStop(0,`hsla(${h},100%,88%,.96)`);g.addColorStop(.35,`hsla(${h},90%,60%,.85)`);g.addColorStop(1,`hsla(${h},85%,28%,.9)`);
+  X.fillStyle=g;X.shadowColor=`hsl(${h} 95% 55%)`;X.shadowBlur=24;X.fill();X.shadowBlur=0;
+  X.strokeStyle=`hsla(${h},100%,82%,.65)`;X.lineWidth=2;X.stroke();
+  X.beginPath();X.ellipse(b.cx-b.r*.32,b.cy-b.r*.45,b.r*.24,b.r*.12,-.6,0,TAU);X.fillStyle='rgba(255,255,255,.6)';X.fill();
+ }
+}
+function drawBridge(){
+ X.lineCap='round';
+ for(const c of C){
+  if(c.dead||(c.kind!=='plank'&&c.kind!=='rope'))continue;
+  const t=clamp(c.s*7,0,1),plank=c.kind==='plank';
+  X.beginPath();line(c.a,c.b);
+  X.strokeStyle=`hsl(${32-t*22} ${40+t*55}% ${(plank?36:52)+t*14}%)`;X.lineWidth=plank?9:2.5;X.stroke();
+ }
+ for(const k of rocks){
+  X.save();X.translate(k.x,k.y);X.rotate(k.a);X.beginPath();
+  k.v.forEach((v,i)=>{const a=i/9*TAU;X.lineTo(Math.cos(a)*k.r*v,Math.sin(a)*k.r*v)});
+  X.closePath();X.fillStyle='#4b4f62';X.fill();X.strokeStyle='#a5acc8';X.lineWidth=1.2;X.stroke();X.restore();
+ }
+ X.beginPath();
+ for(let i=0;i<70;i++){const x=(i*137+T*wind*7)%W,y=(i*211+T*850)%H,s=wind*.12;X.moveTo((x+W)%W,y);X.lineTo((x+W)%W+s,y+17)}
+ X.strokeStyle='rgba(150,180,255,.17)';X.lineWidth=1;X.stroke();
+}
+function draw(){
+ X.drawImage(bg,0,0,W,H);
+ drawCloth();drawBalls();if(preset==='bridge')drawBridge();
+ X.fillStyle='#dbe2ff';
+ for(const p of P)if(p.pin){X.beginPath();X.arc(p.x,p.y,3,0,TAU);X.fill()}
+ X.globalCompositeOperation='lighter';X.lineCap='round';
+ for(const s of sparks){X.beginPath();X.moveTo(s.x,s.y);X.lineTo(s.x-s.vx*2,s.y-s.vy*2);X.strokeStyle=`hsla(${s.h},100%,68%,${s.t})`;X.lineWidth=2;X.stroke()}
+ for(const r of rings){X.beginPath();X.arc(r.x,r.y,(1-r.t)*170+6,0,TAU);X.strokeStyle=`rgba(255,190,110,${r.t})`;X.lineWidth=r.t*14;X.stroke()}
+ for(const t of trail){X.beginPath();line(t.a,t.b);X.strokeStyle=`rgba(210,235,255,${t.t})`;X.lineWidth=t.t*5;X.stroke()}
+ for(const q of ptr.values()){
+  const r=q.tool==='wind'?130:30,g=X.createRadialGradient(q.x,q.y,0,q.x,q.y,r);
+  g.addColorStop(0,'rgba(150,175,255,.22)');g.addColorStop(1,'rgba(150,175,255,0)');
+  X.fillStyle=g;X.beginPath();X.arc(q.x,q.y,r,0,TAU);X.fill();
+ }
+ X.globalCompositeOperation='source-over';
+}
+function fx(dt){
+ for(const s of sparks){s.x+=s.vx;s.y+=s.vy;s.vx*=.95;s.vy*=.95;s.t-=dt*1.4}
+ for(const r of rings)r.t-=dt*2.4;
+ for(const t of trail)t.t-=dt*5;
+ sparks=sparks.filter(s=>s.t>0);rings=rings.filter(r=>r.t>0);trail=trail.filter(t=>t.t>0);
+}
+function frame(now){
+ const dt=Math.min((now-last)/1000||0,.05);last=now;
+ if(!paused){acc+=dt;let n=0;while(acc>=1/120&&n<4){step();acc-=1/120;n++}if(n===4)acc=0;fx(dt)}
+ for(const q of ptr.values()){q.vx*=.85;q.vy*=.85}
+ draw();requestAnimationFrame(frame);
+}
+
+function resize(){
+ const d=Math.min(devicePixelRatio||1,2),ow=W,oh=H;
+ W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cv.style.width=W+'px';cv.style.height=H+'px';X.setTransform(d,0,0,d,0,0);
+ top0=document.querySelector('header').offsetHeight+4;
+ bot=H-document.querySelector('footer').offsetHeight-4;
+ bg=document.createElement('canvas');bg.width=W;bg.height=H;
+ const b=bg.getContext('2d');b.fillStyle='#04050b';b.fillRect(0,0,W,H);
+ const glow=(x,y,r,c)=>{const g=b.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,'transparent');b.fillStyle=g;b.fillRect(0,0,W,H)};
+ glow(W/2,H*.3,Math.max(W,H)*.65,'#1a2048');
+ for(const[x,c]of[[.12,'#6f7dff1c'],[.5,'#ffd9a818'],[.88,'#c56cff1a']]){
+  b.beginPath();b.moveTo(W*x-12,0);b.lineTo(W*x+12,0);b.lineTo(W/2+(W*x-W/2)*.4+W*.2,bot);b.lineTo(W/2+(W*x-W/2)*.4-W*.2,bot);
+  const g=b.createLinearGradient(0,0,0,bot);g.addColorStop(0,c);g.addColorStop(1,'transparent');b.fillStyle=g;b.fill();
+ }
+ b.save();b.translate(W/2,bot);b.scale(1,.14);glow2(b,W*.6);b.restore();
+ if(!ow||Math.abs(ow-W)>40||Math.abs(oh-H)>120)load(preset);
+}
+function glow2(b,r){const g=b.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,'#8c9cff30');g.addColorStop(1,'transparent');b.fillStyle=g;b.beginPath();b.arc(0,0,r,0,TAU);b.fill()}
+
+cv.addEventListener('pointerdown',e=>{
+ cv.setPointerCapture(e.pointerId);
+ const x=e.clientX,y=e.clientY,q={x,y,vx:0,vy:0,tool,held:[]};
+ ptr.set(e.pointerId,q);
+ if(tool==='boom')boom(x,y);
+ if(tool==='grab'){
+  let near=P.filter(p=>!p.pin).map(p=>({p,dx:p.x-x,dy:p.y-y})).filter(h=>Math.hypot(h.dx,h.dy)<28);
+  for(const b of balls)if(!near.length&&Math.hypot(b.cx-x,b.cy-y)<b.r)near=b.pts.map(p=>({p,dx:p.x-x,dy:p.y-y}));
+  for(const k of rocks)if(Math.hypot(k.x-x,k.y-y)<k.r+8)near.push({p:k,dx:0,dy:0});
+  q.held=near;
+ }
+});
+cv.addEventListener('pointermove',e=>{
+ const q=ptr.get(e.pointerId);if(!q)return;
+ const x=e.clientX,y=e.clientY;
+ if(q.tool==='cut')slash({x:q.x,y:q.y},{x,y});
+ q.vx=x-q.x;q.vy=y-q.y;q.x=x;q.y=y;
+});
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>ptr.delete(e.pointerId));
+const setTool=t=>{tool=t;mark('tools','t',t)};
+$('tools').onclick=e=>e.target.dataset.t&&setTool(e.target.dataset.t);
+$('presets').onclick=e=>e.target.dataset.p&&load(e.target.dataset.p);
+$('grav').onclick=()=>{gi=(gi+1)%GRAV.length;$('grav').textContent=(gi<4?'重力：':'')+GRAV[gi][0]};
+const togglePause=()=>{paused=!paused;$('pause').textContent=paused?'继续':'暂停';$('pause').classList.toggle('on',paused)};
+$('pause').onclick=togglePause;
+$('reset').onclick=()=>load(preset);
+$('wind').oninput=e=>{wind=+e.target.value;$('wv').textContent=wind};
+addEventListener('keydown',e=>{
+ const t=['grab','cut','wind','boom'][e.key-1];if(t)setTool(t);
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)togglePause()}
+ if(e.key==='r'||e.key==='R')load(preset);
+});
+addEventListener('keyup',e=>{if(e.code==='Space')e.preventDefault()});
+addEventListener('resize',resize);
+setTool('grab');resize();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>元素落沙沙盒</title>
+<meta name="claude:search" content="元素落沙沙盒：一个深色实验室风格的像素物理模拟游戏。用手指或鼠标倾倒沙、水、火、岩浆、火药等元素，观察连锁反应，并可载入火山喷发、雨林瀑布、火药链爆场景。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#0b1119;--panel:#131c28;--line:#263445;--text:#e3ecf5;--dim:#8296ab;--hot:#e8c474;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--text);font:13px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+#app{display:flex;flex-direction:column;height:100%;max-width:1180px;margin:0 auto;padding:8px;gap:8px}
+header,.row{display:flex;align-items:center;gap:6px}
+h1{font-size:17px;letter-spacing:.12em;font-weight:600;margin-right:auto;white-space:nowrap}
+#count{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}
+button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:#47607c}
+button:active{transform:scale(.95)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+.pre button{flex:1}
+.pre button.on{border-color:var(--hot);color:var(--hot)}
+#stage{position:relative;flex:1;min-height:0;background:#070b11;border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:crosshair}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+#glow{filter:blur(9px) brightness(1.5);mix-blend-mode:screen;pointer-events:none}
+#ring{position:absolute;border:1px solid #fff9;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+#els{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+#els button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:12px}
+#els i{width:22px;height:22px;border-radius:5px;box-shadow:inset 0 -5px 8px #0005,inset 0 2px 3px #fff5}
+#els button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 20%,var(--panel));box-shadow:0 0 12px color-mix(in srgb,var(--c) 45%,transparent)}
+input[type=range]{flex:1;accent-color:var(--hot);height:28px}
+@media(min-width:820px){#els{grid-template-columns:repeat(13,1fr)}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>元素落沙沙盒</h1><span id="count">粒子 0</span><button id="pause">暂停</button><button id="clear">清空</button></header>
+<div class="row pre" id="pre"></div>
+<div id="stage"><canvas id="cv"></canvas><canvas id="glow"></canvas><div id="ring"></div></div>
+<div id="els"></div>
+<div class="row"><span>画笔</span><input type="range" id="size" min="1" max="16" value="5" aria-label="画笔大小"><span id="sv">5</span></div>
+</div>
+<script>
+(()=>{
+const E=0,SAND=1,WATER=2,STONE=3,WOOD=4,FIRE=5,OIL=6,STEAM=7,ICE=8,LAVA=9,ACID=10,PLANT=11,POWDER=12,SMOKE=13,SPARK=14,ERASE=99;
+const BASE=[[7,11,17],[222,184,104],[48,132,232],[112,120,134],[133,86,48],[255,130,30],[138,104,44],[176,196,214],[168,224,246],[240,76,16],[140,240,50],[52,172,78],[86,80,96],[72,76,86],[255,224,120]];
+const rgb=(r,g,b)=>(255<<24|Math.min(255,b)<<16|Math.min(255,g)<<8|Math.min(255,r))>>>0;
+const PAL=BASE.map((c,t)=>Array.from({length:32},(_,i)=>{const d=(i-16)*(t==WATER||t==ICE?.7:1.6);return rgb(c[0]+d,c[1]+d,c[2]+d)}));
+const FLAME=[rgb(150,30,10),rgb(225,60,10),rgb(255,115,15),rgb(255,165,30),rgb(255,210,70),rgb(255,245,180)];
+const DENS=[0,5,3,9,9,0,2,0,9,4,3.2,9,5,0,0];
+const LIQ=t=>t==WATER||t==OIL||t==LAVA||t==ACID;
+const GAS=t=>t==E||t==FIRE||t==STEAM||t==SMOKE;
+
+const $=id=>document.getElementById(id);
+const stage=$('stage'),cv=$('cv'),gv=$('glow'),ctx=cv.getContext('2d'),gctx=gv.getContext('2d'),ring=$('ring');
+let W=0,H=0,N=0,type,life,shade,vx,vy,done,img,buf,gimg,gbuf;
+let emit=[],tick=0,paused=false,sel=SAND,brush=5,flash=0;
+const rnd=Math.random,ri=n=>rnd()*n|0;
+
+function set(i,t,l){
+  type[i]=t;shade[i]=ri(32);vx[i]=vy[i]=0;
+  life[i]=l!==undefined?l:t==FIRE?18+ri(35):t==STEAM?140+ri(220):t==SMOKE?40+ri(60):0;
+}
+function swap(a,b){
+  for(const A of [type,life,shade,vx,vy]){const t=A[a];A[a]=A[b];A[b]=t}
+  done[a]=done[b]=tick&255;
+}
+function tryMove(i,x,y){
+  if(x<0||x>=W||y<0||y>=H)return false;
+  const j=y*W+x,o=type[j],t=type[i];
+  if(GAS(o)||(LIQ(o)&&DENS[t]>DENS[o]&&rnd()<.6)){swap(i,j);return true}
+  return false;
+}
+function neighbors(x,y){
+  const i=y*W+x,a=[];
+  if(x>0)a.push(i-1);if(x<W-1)a.push(i+1);
+  if(y>0)a.push(i-W);if(y<H-1)a.push(i+W);
+  return a;
+}
+function ignite(j){
+  const t=type[j];
+  if(t==WOOD&&!life[j]&&rnd()<.06)life[j]=160+ri(160);
+  else if(t==PLANT&&!life[j]&&rnd()<.3)life[j]=25+ri(30);
+  else if(t==OIL&&!life[j]&&rnd()<.4)life[j]=35+ri(50);
+  else if(t==POWDER&&!life[j])life[j]=2+ri(4);
+  else if(t==ICE&&rnd()<.08)set(j,WATER);
+}
+function explode(cx,cy){
+  const R=7;flash=Math.min(1,flash+.25);
+  for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){
+    const X=cx+x,Y=cy+y,d=x*x+y*y;
+    if(X<0||X>=W||Y<0||Y>=H||d>R*R)continue;
+    const j=Y*W+X,t=type[j];
+    if(t==POWDER){if(!life[j])life[j]=3+ri(5);continue}
+    if(t==STONE&&rnd()<.93)continue;
+    if(t==WATER){if(rnd()<.2)set(j,STEAM);continue}
+    if(rnd()<.05){set(j,SPARK,15+ri(30));vx[j]=Math.sign(x)*(1+ri(3));vy[j]=-1-ri(4)}
+    else if(rnd()<.6)set(j,FIRE,8+ri(25));
+    else if(d<20)set(j,E);
+    else ignite(j);
+  }
+}
+function flow(i,x,y,spread){
+  const d=rnd()<.5?-1:1;
+  if(tryMove(i,x,y+1)||tryMove(i,x+d,y+1)||tryMove(i,x-d,y+1))return;
+  for(const s of [d,-d]){
+    let c=i,cx=x;
+    for(let k=0;k<spread;k++){
+      const nx=cx+s;
+      if(nx<0||nx>=W||!GAS(type[y*W+nx]))break;
+      swap(c,y*W+nx);c=y*W+nx;cx=nx;
+      if(y<H-1&&GAS(type[c+W]))break;
+    }
+    if(cx!==x)return;
+  }
+}
+function rise(i,x,y){
+  const d=ri(3)-1;
+  for(const [X,Y] of [[x+d,y-1],[x-d,y-1],[x+(rnd()<.5?-1:1),y]]){
+    if(X<0||X>=W||Y<0)continue;
+    const j=Y*W+X,o=type[j];
+    if(o==E||LIQ(o)){swap(i,j);return}
+  }
+}
+function update(x,y){
+  const i=y*W+x,t=type[i];
+  if(t==E||t==STONE||done[i]==(tick&255))return;
+  if((t==WOOD||t==PLANT||t==OIL)&&life[i]){
+    for(const j of neighbors(x,y)){
+      const o=type[j];
+      if(o==WATER){life[i]=0;if(rnd()<.3)set(j,STEAM);return}
+      if(o==E&&rnd()<(t==OIL?.3:.09))set(j,FIRE);else ignite(j);
+    }
+    if(--life[i]<=0){set(i,rnd()<.3?SMOKE:FIRE);return}
+  }
+  switch(t){
+  case SAND:{const d=rnd()<.5?-1:1;tryMove(i,x,y+1)||tryMove(i,x+d,y+1)||tryMove(i,x-d,y+1);break}
+  case POWDER:{
+    if(life[i]){if(--life[i]==0){set(i,FIRE);explode(x,y)}return}
+    for(const j of neighbors(x,y)){const o=type[j];if(o==FIRE||o==LAVA||o==SPARK||(life[j]&&(o==WOOD||o==OIL||o==PLANT))){life[i]=2;return}}
+    const d=rnd()<.5?-1:1;tryMove(i,x,y+1)||tryMove(i,x+d,y+1);break}
+  case WATER:
+    for(const j of neighbors(x,y)){
+      const o=type[j];
+      if(o==FIRE){set(j,STEAM);if(rnd()<.3){set(i,STEAM);return}}
+      else if(o==ICE&&rnd()<.0006){set(i,ICE);return}
+    }
+    flow(i,x,y,5);break;
+  case OIL:flow(i,x,y,3);break;
+  case ACID:
+    for(const j of neighbors(x,y)){
+      const o=type[j];
+      if((o==STONE||o==WOOD||o==SAND||o==PLANT||o==ICE)&&rnd()<.04){
+        set(j,SMOKE);if(rnd()<.35){set(i,SMOKE);return}
+      }
+    }
+    flow(i,x,y,3);break;
+  case LAVA:
+    for(const j of neighbors(x,y)){
+      const o=type[j];
+      if(o==WATER){set(j,STEAM);set(i,STONE);return}
+      ignite(j);
+    }
+    if(y>0&&type[i-W]==E){
+      if(rnd()<.004)set(i-W,FIRE,10+ri(20));
+      else if(rnd()<.0006){set(i-W,SPARK,20+ri(25));vx[i-W]=ri(5)-2;vy[i-W]=-2-ri(3)}
+    }
+    if(rnd()<.45)flow(i,x,y,1);break;
+  case FIRE:
+    if(--life[i]<=0){set(i,rnd()<.12?SMOKE:E);return}
+    for(const j of neighbors(x,y)){
+      if(type[j]==WATER){set(i,STEAM);return}
+      ignite(j);
+    }
+    if(rnd()<.65)rise(i,x,y);break;
+  case STEAM:
+    if(--life[i]<=0){set(i,rnd()<.3?WATER:E);return}
+    rise(i,x,y);break;
+  case SMOKE:
+    if(--life[i]<=0){set(i,E);return}
+    if(rnd()<.7)rise(i,x,y);break;
+  case ICE:
+    for(const j of neighbors(x,y)){const o=type[j];if(o==FIRE||o==LAVA||(o!=ICE&&life[j]&&(o==WOOD||o==OIL))){if(rnd()<.12){set(i,WATER);return}}}
+    break;
+  case PLANT:
+    for(const j of neighbors(x,y))if(type[j]==WATER&&rnd()<.04)set(j,PLANT);
+    break;
+  case SPARK:{
+    if(--life[i]<=0){set(i,E);return}
+    if(rnd()<.35&&vy[i]<4)vy[i]++;
+    const X=x+vx[i],Y=y+vy[i];
+    done[i]=tick&255;
+    if(X<0||X>=W||Y<0||Y>=H){set(i,E);return}
+    const j=Y*W+X;
+    if(GAS(type[j]))swap(i,j);else{ignite(j);set(i,FIRE,6)}
+  }
+  }
+}
+function step(){
+  tick++;
+  for(const e of emit){
+    for(let k=0;k<e.n;k++){
+      if(rnd()>e.p)continue;
+      const i=e.y*W+e.x+ri(e.w);
+      if(i<N&&type[i]==E){set(i,e.t);if(e.v){set(i,SPARK,25+ri(30));vx[i]=ri(5)-2;vy[i]=-2-ri(3)}}
+    }
+  }
+  for(let y=H-1;y>=0;y--){
+    const l=(tick+y)&1;
+    for(let k=0;k<W;k++)update(l?k:W-1-k,y);
+  }
+}
+function render(){
+  let n=0;
+  for(let i=0;i<N;i++){
+    const t=type[i];let c,g=0;
+    if(t==E){const y=i/W|0;c=rgb(7+(y*8/H|0),11+(y*9/H|0),17+(y*14/H|0))}
+    else{
+      n++;c=PAL[t][shade[i]];
+      if(t==FIRE){c=FLAME[Math.min(5,(life[i]/9|0)+ri(2))];g=c}
+      else if(t==LAVA){const w=Math.sin((i%W)*.19+tick*.04+shade[i]*.2)+Math.sin((i/W|0)*.27-tick*.03);c=w>1?FLAME[4]:w>.3?FLAME[3]:shade[i]<6?FLAME[1]:FLAME[2];g=c}
+      else if(t==SPARK){c=FLAME[5];g=FLAME[3]}
+      else if((t==WOOD||t==PLANT||t==OIL||t==POWDER)&&life[i]){c=FLAME[1+ri(3)];g=c}
+      else if(t==ICE&&((i%W+(i/W|0)+(tick>>2))%47<3))c=rgb(235,252,255);
+      else if(t==WATER){if(i>=W&&type[i-W]==E)c=rgb(140,200,255);else if(rnd()<.002)c=rgb(170,215,255)}
+      else if(t==ACID)g=rgb(50,110,10);
+    }
+    buf[i]=c;gbuf[i]=g;
+  }
+  ctx.putImageData(img,0,0);gctx.putImageData(gimg,0,0);
+  return n;
+}
+function alloc(){
+  const r=stage.getBoundingClientRect();
+  if(r.width<20||r.height<20)return;
+  const cell=Math.max(2,Math.sqrt(r.width*r.height/48000));
+  const w=Math.round(r.width/cell),h=Math.round(r.height/cell);
+  if(w==W&&h==H)return;
+  const old={type,life,shade,vx,vy,W,H};
+  W=w;H=h;N=w*h;
+  type=new Uint8Array(N);life=new Int16Array(N);shade=new Uint8Array(N);vx=new Int8Array(N);vy=new Int8Array(N);done=new Uint8Array(N);
+  cv.width=gv.width=W;cv.height=gv.height=H;
+  img=ctx.createImageData(W,H);gimg=gctx.createImageData(W,H);
+  buf=new Uint32Array(img.data.buffer);gbuf=new Uint32Array(gimg.data.buffer);
+  if(old.type){
+    const dx=(W-old.W)>>1,dy=H-old.H;
+    for(let y=0;y<old.H;y++)for(let x=0;x<old.W;x++){
+      const X=x+dx,Y=y+dy;if(X<0||X>=W||Y<0)continue;
+      const a=y*old.W+x,b=Y*W+X;
+      type[b]=old.type[a];life[b]=old.life[a];shade[b]=old.shade[a];
+    }
+    emit.forEach(e=>{e.x=Math.max(0,Math.min(W-e.w,e.x+dx));e.y=Math.max(0,Math.min(H-1,e.y+dy))});
+  }
+}
+// 场景：坐标使用 0–1 的相对值
+function rect(x0,y0,x1,y1,t,p=1){
+  for(let y=y0*H|0;y<Math.min(H,y1*H);y++)for(let x=x0*W|0;x<Math.min(W,x1*W);x++)if(x>=0&&y>=0&&rnd()<p)set(y*W+x,t);
+}
+const src=(x,y,w,t,n,p,v)=>emit.push({x:x*W|0,y:y*H|0,w:Math.max(1,w*W|0),t,n,p,v});
+const SCENES={
+'火山喷发'(){
+  for(let x=0;x<W;x++){
+    const u=x/W,d=Math.abs(u-.45);
+    const top=d<.06?.66:Math.min(.92,.42+(d-.06)*1.35);
+    for(let y=top*H|0;y<H;y++)set(y*W+x,STONE);
+  }
+  rect(.39,.56,.51,.66,LAVA);
+  rect(.78,.76,1,.92,E);rect(.78,.8,1,.92,WATER);
+  rect(.04,.73,.12,.77,WOOD);rect(.07,.77,.09,.9,WOOD);rect(.01,.67,.15,.73,PLANT,.8);
+  src(.42,.64,.06,LAVA,4,.55);src(.44,.52,.02,FIRE,1,.12,true);
+},
+'雨林瀑布'(){
+  rect(0,.24,.3,.29,STONE);rect(.27,.18,.3,.24,STONE);
+  rect(.38,.48,.7,.52,STONE);rect(.68,.43,.7,.48,STONE);
+  rect(0,.92,1,1,SAND);rect(0,.86,1,.92,WATER);
+  rect(.82,.5,.85,.92,WOOD);rect(.74,.44,.94,.54,PLANT,.7);
+  for(let k=0;k<12;k++){const x=rnd()*.95;rect(x,.83-rnd()*.05,x+.015,.92,PLANT)}
+  rect(.4,.47,.55,.48,PLANT,.5);
+  src(.03,.04,.06,WATER,6,.6);src(.56,.02,.02,WATER,1,.3);
+},
+'火药链爆'(){
+  rect(0,.94,1,1,STONE);
+  for(let k=0;k<4;k++){
+    const y=.28+k*.18,x=k%2?.2:.05;
+    rect(x,y,x+.75,y+.025,WOOD);
+    rect(x+.05,y-.055,x+.7,y,POWDER,.92);
+  }
+  rect(.82,.84,.98,.94,OIL);rect(.02,.86,.14,.94,POWDER);
+  rect(.06,.2,.1,.225,FIRE);src(.07,.19,.02,FIRE,2,.8);
+  setTimeout(()=>emit=emit.filter(e=>e.t!=FIRE),1500);
+}};
+function clearAll(){type.fill(0);life.fill(0);emit=[]}
+function load(name){
+  clearAll();SCENES[name]();
+  [...$('pre').children].forEach(b=>b.classList.toggle('on',b.textContent==name));
+}
+// 界面
+for(const name in SCENES){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{load(name);setPause(false)};$('pre').append(b)}
+[[SAND,'沙子'],[WATER,'水'],[STONE,'石头'],[WOOD,'木头'],[FIRE,'火焰'],[OIL,'油'],[STEAM,'蒸汽'],[ICE,'冰'],[LAVA,'岩浆'],[ACID,'酸液'],[PLANT,'植物'],[POWDER,'火药'],[ERASE,'橡皮擦']].forEach(([t,n])=>{
+  const b=document.createElement('button'),c=t==ERASE?'#e88ba0':`rgb(${BASE[t]})`;
+  b.style.setProperty('--c',c);b.innerHTML=`<i style="background:${c}"></i>${n}`;
+  b.onclick=()=>{sel=t;[...$('els').children].forEach(x=>x.classList.toggle('on',x==b))};
+  if(t==sel)b.className='on';
+  $('els').append(b);
+});
+function setPause(p){paused=p;$('pause').textContent=p?'继续':'暂停'}
+$('pause').onclick=()=>setPause(!paused);
+$('clear').onclick=()=>{clearAll();[...$('pre').children].forEach(b=>b.classList.remove('on'))};
+function setBrush(v){brush=Math.max(1,Math.min(16,v));$('size').value=$('sv').textContent=brush}
+$('size').oninput=e=>setBrush(+e.target.value);
+addEventListener('keydown',e=>{
+  if(e.code=='Space'){e.preventDefault();setPause(!paused)}
+  if(e.key=='[')setBrush(brush-1);
+  if(e.key==']')setBrush(brush+1);
+});
+function dab(cx,cy){
+  const r=brush-1,solid=sel==STONE||sel==WOOD||sel==ICE||sel==PLANT;
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){
+    const X=cx+x,Y=cy+y;
+    if(x*x+y*y>r*r+r||X<0||X>=W||Y<0||Y>=H)continue;
+    const i=Y*W+X,t=type[i];
+    if(sel==ERASE){set(i,E);emit=emit.filter(e=>!(e.y==Y&&X>=e.x&&X<e.x+e.w))}
+    else if(sel==FIRE&&!GAS(t))ignite(i);
+    else if(GAS(t)&&(solid||r==0||rnd()<.22))set(i,sel);
+  }
+}
+const ptrs=new Map();
+function pos(e){const r=stage.getBoundingClientRect(),px=e.clientX-r.left-1,py=e.clientY-r.top-1;return{x:px/(r.width-2)*W|0,y:py/(r.height-2)*H|0,px,py,r}}
+function showRing(p){const d=(brush*2-1)*(p.r.width/W);Object.assign(ring.style,{display:'block',left:p.px+'px',top:p.py+'px',width:d+'px',height:d+'px'})}
+stage.addEventListener('pointerdown',e=>{e.preventDefault();stage.setPointerCapture(e.pointerId);const p=pos(e);ptrs.set(e.pointerId,p);dab(p.x,p.y);showRing(p)});
+stage.addEventListener('pointermove',e=>{
+  const p=pos(e),q=ptrs.get(e.pointerId);showRing(p);
+  if(!q)return;
+  const n=Math.max(Math.abs(p.x-q.x),Math.abs(p.y-q.y));
+  for(let k=1;k<=n;k+=Math.max(1,brush>>1))dab(Math.round(q.x+(p.x-q.x)*k/n),Math.round(q.y+(p.y-q.y)*k/n));
+  ptrs.set(e.pointerId,p);
+});
+const up=e=>{ptrs.delete(e.pointerId);if(e.pointerType!='mouse')ring.style.display='none'};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('pointerleave',()=>ring.style.display='none');
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+
+alloc();load('火山喷发');
+new ResizeObserver(alloc).observe(stage);
+let last=performance.now(),acc=0,shown=0;
+function frame(now){
+  acc+=Math.min(50,now-last);last=now;
+  if(acc>=15){
+    acc=Math.max(0,acc-1000/60);if(acc>17)acc=0;
+    for(const p of ptrs.values())dab(p.x,p.y);
+    if(!paused)step();
+    const n=render();
+    if(now-shown>200){$('count').textContent='粒子 '+n.toLocaleString();shown=now}
+    flash*=.85;
+    stage.style.boxShadow=flash>.02?`0 0 ${40*flash}px rgba(255,150,40,${flash})`:'none';
+    const s=flash>.05?flash*5:0;
+    cv.style.transform=gv.style.transform=s?`translate(${(rnd()-.5)*s}px,${(rnd()-.5)*s}px)`:'';
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
