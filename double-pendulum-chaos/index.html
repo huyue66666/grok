@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<!--
+  Double Pendulum Chaos · 双摆混沌与蝴蝶效应
+  SPDX-License-Identifier: MIT
+  Copyright (c) 2026 huyue66666
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+  associated documentation files (the "Software"), to deal in the Software without restriction,
+  including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+  subject to the following conditions: The above copyright notice and this permission notice shall be
+  included in all copies or substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+  NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
+  OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+  CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双摆混沌与蝴蝶效应</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1424;--panel:#121d33;--line:#263655;--ink:#e6edf7;--mute:#8fa0bd;--a:#ffb454;--b:#55d6e8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+header,main{max-width:1240px;margin:auto;padding:14px 18px}
+h1{margin:0;font:600 26px/1.3 "Songti SC",STSong,SimSun,serif}
+h2{margin:0 0 8px;font-size:15px}
+p{margin:4px 0;color:var(--mute)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:16px}
+canvas{display:block;width:100%}
+#stage{height:min(68vh,660px);min-height:340px}
+#chart{height:140px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:6px 12px;font:inherit;cursor:pointer}
+button:hover,button.on{border-color:var(--a)}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+label.s{display:grid;grid-template-columns:76px 1fr 66px;gap:8px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--a)}
+output,dd{font-variant-numeric:tabular-nums;text-align:right}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 20px;margin:0 0 10px}
+dl div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
+dt{color:var(--mute)}dd{margin:0}
+.eq{font-family:"Cambria Math","STIX Two Math",Georgia,serif;font-size:15px;overflow-x:auto;white-space:nowrap;padding:3px 0}
+.key{display:inline-block;width:18px;height:3px;vertical-align:middle;margin:0 5px 0 12px}
+@media(max-width:860px){main{grid-template-columns:1fr}#stage{height:100vw;max-height:70vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>双摆混沌与蝴蝶效应</h1>
+  <p>两套几乎一样的双摆，起点只差 0.001 rad，看它们何时分道扬镳。</p>
+</header>
+<main>
+<div>
+  <section>
+    <canvas id="stage" aria-label="双摆动画"></canvas>
+    <p><span class="key" style="background:var(--a)"></span>主摆<span class="key" style="background:var(--b)"></span>影子摆（θ<sub>1</sub> 初值 +0.001 rad）</p>
+  </section>
+  <section>
+    <h2>实时数据（主摆）</h2>
+    <dl id="data"></dl>
+    <p>两摆角度差 |Δθ<sub>1</sub>|（对数坐标，最近 30 s 模拟时间）</p>
+    <canvas id="chart" aria-label="角度差折线图"></canvas>
+  </section>
+  <section>
+    <h2>运动方程</h2>
+    <div class="eq">L = T − V，δ = θ<sub>1</sub> − θ<sub>2</sub>，ω<sub>i</sub> = dθ<sub>i</sub>/dt</div>
+    <div class="eq">T = ½m<sub>1</sub>L<sub>1</sub>²ω<sub>1</sub>² + ½m<sub>2</sub>[L<sub>1</sub>²ω<sub>1</sub>² + L<sub>2</sub>²ω<sub>2</sub>² + 2L<sub>1</sub>L<sub>2</sub>ω<sub>1</sub>ω<sub>2</sub> cos δ]</div>
+    <div class="eq">V = (m<sub>1</sub>+m<sub>2</sub>)gL<sub>1</sub>(1−cos θ<sub>1</sub>) + m<sub>2</sub>gL<sub>2</sub>(1−cos θ<sub>2</sub>)</div>
+    <div class="eq">(m<sub>1</sub>+m<sub>2</sub>)L<sub>1</sub>ω̇<sub>1</sub> + m<sub>2</sub>L<sub>2</sub>ω̇<sub>2</sub> cos δ + m<sub>2</sub>L<sub>2</sub>ω<sub>2</sub>² sin δ + (m<sub>1</sub>+m<sub>2</sub>)g sin θ<sub>1</sub> = 0</div>
+    <div class="eq">L<sub>2</sub>ω̇<sub>2</sub> + L<sub>1</sub>ω̇<sub>1</sub> cos δ − L<sub>1</sub>ω<sub>1</sub>² sin δ + g sin θ<sub>2</sub> = 0</div>
+    <p>势能零点取在两摆自然下垂处。积分器为 RK4，固定步长 0.5 ms。RK4 并非辛积分器，能量只是近似守恒，ΔE/E<sub>0</sub> 可用来检查数值精度。</p>
+  </section>
+</div>
+<aside>
+  <section>
+    <div class="row">
+      <button id="play">暂停</button><button id="reset">重置</button>
+      <label><input type="checkbox" id="cmp" checked> 对比影子摆</label>
+    </div>
+    <div class="row" id="presets"></div>
+    <div id="sliders"></div>
+    <p>修改质量、摆长、初始角或 g 会从 t = 0 重新开始。快捷键：空格暂停，R 重置。</p>
+  </section>
+</aside>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const H = 0.0005, RAD = Math.PI / 180, EPS = 0.001;
+// key, 名称, 最小, 最大, 步长, 默认, 单位, 是否需要重置
+const defs = [
+  ["speed","播放倍速",0.05,2,0.05,1,"×",false],
+  ["trail","轨迹长度",0,10,0.1,3,"s",false],
+  ["m1","质量 m₁",0.1,5,0.1,1,"kg",true],
+  ["m2","质量 m₂",0.1,5,0.1,1,"kg",true],
+  ["l1","摆长 L₁",0.2,2,0.05,1,"m",true],
+  ["l2","摆长 L₂",0.2,2,0.05,1,"m",true],
+  ["a1","初始角 θ₁₀",-180,180,0.1,120,"°",true],
+  ["a2","初始角 θ₂₀",-180,180,0.1,120,"°",true],
+  ["g","重力 g",1,25,0.01,9.81,"m/s²",true]
+];
+const P = {};
+let main, shadow, t, E0, acc, steps, hist, running = true;
+
+function deriv([a, b, w, v]) {
+  const {m1, m2, l1, l2, g} = P, d = a - b, s = Math.sin(d), c = Math.cos(d);
+  const den = 2*m1 + m2 - m2*Math.cos(2*d);
+  return [w, v,
+    (-g*(2*m1+m2)*Math.sin(a) - m2*g*Math.sin(a-2*b) - 2*s*m2*(v*v*l2 + w*w*l1*c)) / (l1*den),
+    2*s*(w*w*l1*(m1+m2) + g*(m1+m2)*Math.cos(a) + v*v*l2*m2*c) / (l2*den)];
+}
+function rk4(y) {
+  const add = (k, f) => y.map((x, i) => x + f*k[i]);
+  const k1 = deriv(y), k2 = deriv(add(k1, H/2)), k3 = deriv(add(k2, H/2)), k4 = deriv(add(k3, H));
+  return y.map((x, i) => x + H/6*(k1[i] + 2*k2[i] + 2*k3[i] + k4[i]));
+}
+function energy([a, b, w, v]) {
+  const {m1, m2, l1, l2, g} = P;
+  const T = 0.5*m1*l1*l1*w*w + 0.5*m2*(l1*l1*w*w + l2*l2*v*v + 2*l1*l2*w*v*Math.cos(a-b));
+  const V = (m1+m2)*g*l1*(1-Math.cos(a)) + m2*g*l2*(1-Math.cos(b));
+  return {T, V, E: T+V};
+}
+function tip([a, b]) {
+  const x = P.l1*Math.sin(a), y = P.l1*Math.cos(a);
+  return [x, y, x + P.l2*Math.sin(b), y + P.l2*Math.cos(b)];
+}
+const diff = () => Math.abs(Math.atan2(Math.sin(main.y[0]-shadow.y[0]), Math.cos(main.y[0]-shadow.y[0])));
+
+function reset() {
+  const make = e => ({y: [P.a1*RAD + e, P.a2*RAD, 0, 0], trail: []});
+  main = make(0); shadow = make(EPS);
+  t = acc = steps = 0;
+  E0 = energy(main.y).E;
+  hist = [[0, diff()]];
+}
+function step() {
+  main.y = rk4(main.y); shadow.y = rk4(shadow.y);
+  t = ++steps * H;
+  if (steps % 10 === 0)           // 每 5 ms 记录一个轨迹点
+    for (const p of [main, shadow]) {
+      const q = tip(p.y);
+      p.trail.push([q[2], q[3]]);
+      if (p.trail.length > 2000) p.trail.shift();
+    }
+  if (steps % 100 === 0) {        // 每 50 ms 记录角度差
+    hist.push([t, diff()]);
+    if (hist.length > 601) hist.shift();
+  }
+}
+
+function fit(cv) {
+  const r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w*r) || cv.height !== Math.round(h*r)) {
+    cv.width = Math.round(w*r); cv.height = Math.round(h*r);
+  }
+  const c = cv.getContext("2d");
+  c.setTransform(r, 0, 0, r, 0, 0);
+  c.clearRect(0, 0, w, h);
+  return [c, w, h];
+}
+function drawStage() {
+  const [c, w, h] = fit($("stage"));
+  const k = 0.46*Math.min(w, h)/(P.l1 + P.l2), ox = w/2, oy = h/2;
+  const list = $("cmp").checked ? [[shadow, "#55d6e8"], [main, "#ffb454"]] : [[main, "#ffb454"]];
+  c.lineCap = c.lineJoin = "round";
+  for (const [p, color] of list) {          // 渐变拖尾：分段改变透明度
+    const n = Math.min(p.trail.length, Math.round(P.trail*200));
+    const pts = p.trail.slice(p.trail.length - n), seg = Math.max(1, Math.ceil(n/48));
+    c.strokeStyle = color; c.lineWidth = 1.8;
+    for (let i = 0; i < n-1; i += seg) {
+      c.globalAlpha = 0.85*Math.pow((i+seg)/(n+seg), 1.5);
+      c.beginPath();
+      for (let j = i; j <= Math.min(i+seg, n-1); j++) c.lineTo(ox + k*pts[j][0], oy + k*pts[j][1]);
+      c.stroke();
+    }
+  }
+  c.globalAlpha = 1;
+  for (const [p, color] of list) {
+    const [x1, y1, x2, y2] = tip(p.y);
+    c.strokeStyle = color; c.fillStyle = color; c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox+k*x1, oy+k*y1); c.lineTo(ox+k*x2, oy+k*y2); c.stroke();
+    for (const [x, y, m] of [[x1, y1, P.m1], [x2, y2, P.m2]]) {
+      c.beginPath(); c.arc(ox+k*x, oy+k*y, 6*Math.cbrt(m)+2, 0, 7); c.fill();
+    }
+  }
+  c.fillStyle = "#e6edf7"; c.beginPath(); c.arc(ox, oy, 4, 0, 7); c.fill();
+}
+function drawChart() {
+  const [c, w, h] = fit($("chart"));
+  if (!$("cmp").checked) {
+    c.fillStyle = "#8fa0bd"; c.fillText("开启“对比影子摆”后显示", 10, 20); return;
+  }
+  const lo = -6, hi = Math.log10(Math.PI);
+  const Y = v => 6 + (hi - Math.max(lo, Math.min(hi, Math.log10(v || 1e-9))))/(hi-lo)*(h-22);
+  c.font = "11px system-ui"; c.lineWidth = 1; c.strokeStyle = "#263655"; c.fillStyle = "#8fa0bd";
+  for (let e = -6; e <= 0; e += 2) {
+    const y = Y(10**e);
+    c.beginPath(); c.moveTo(42, y); c.lineTo(w, y); c.stroke();
+    c.fillText(e ? "1e" + e : "1 rad", 0, y+4);
+  }
+  const t0 = hist[0][0], span = Math.max(30, t - t0);
+  c.fillText(t0.toFixed(0) + " s", 42, h-2);
+  c.fillText((t0+span).toFixed(0) + " s", w-32, h-2);
+  c.strokeStyle = "#ffb454"; c.lineWidth = 1.8; c.beginPath();
+  for (const [x, v] of hist) c.lineTo(42 + (x-t0)/span*(w-42), Y(v));
+  c.stroke();
+}
+function drawData() {
+  const {T, V, E} = energy(main.y);
+  const rows = [
+    ["时间 t", t.toFixed(2) + " s"], ["动能 T", T.toFixed(3) + " J"],
+    ["势能 V", V.toFixed(3) + " J"], ["总能量 E", E.toFixed(5) + " J"],
+    ["能量漂移 ΔE/E₀", E0 > 1e-9 ? ((E-E0)/E0*100).toExponential(2) + " %" : "—"],
+    ["角度差 |Δθ₁|", $("cmp").checked ? diff().toExponential(2) + " rad" : "—"]
+  ];
+  $("data").innerHTML = rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
+}
+
+for (const [key, name, min, max, stp, val, unit, hard] of defs) {
+  P[key] = val;
+  const el = document.createElement("label");
+  el.className = "s";
+  el.innerHTML = `<span>${name}</span><input type="range" id="${key}" min="${min}" max="${max}" step="${stp}" value="${val}"><output></output>`;
+  $("sliders").append(el);
+  const input = el.querySelector("input"), out = el.querySelector("output");
+  input.show = () => out.textContent = input.value + " " + unit;
+  input.show();
+  input.oninput = () => {
+    P[key] = +input.value; input.show();
+    if (hard) { reset(); mark(null); }
+  };
+}
+const base = {m1:1, m2:1, l1:1, l2:1, g:9.81};
+const presets = [
+  ["小角度近简谐", {a1:8, a2:11.3}, false],
+  ["中等摆幅", {a1:60, a2:40}, false],
+  ["高能翻滚混沌", {a1:135, a2:170}, false],
+  ["蝴蝶效应对比", {a1:120, a2:120}, true]
+];
+function mark(btn) {
+  for (const b of $("presets").children) b.classList.toggle("on", b === btn);
+}
+for (const [name, angles, compare] of presets) {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.onclick = () => {
+    for (const [key, val] of Object.entries({...base, ...angles})) {
+      $(key).value = val; P[key] = val; $(key).show();
+    }
+    $("cmp").checked = compare;
+    reset(); mark(b); setRunning(true);
+  };
+  $("presets").append(b);
+}
+function setRunning(on) { running = on; $("play").textContent = on ? "暂停" : "开始"; }
+$("play").onclick = () => setRunning(!running);
+$("reset").onclick = reset;
+addEventListener("keydown", e => {
+  if (e.target.matches("button,input")) return;
+  if (e.code === "Space") { e.preventDefault(); setRunning(!running); }
+  if (e.code === "KeyR") reset();
+});
+
+let last = null;
+function frame(now) {
+  const dt = last === null ? 0 : Math.min((now - last)/1000, 0.05); // 切回标签页时不追帧
+  last = now;
+  if (running) {
+    acc += dt * P.speed;
+    while (acc >= H) { step(); acc -= H; }
+  }
+  drawStage(); drawChart(); drawData();
+  requestAnimationFrame(frame);
+}
+reset();
+mark($("presets").lastChild);
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) setRunning(false);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
