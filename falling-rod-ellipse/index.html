@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光滑水平面自由倾倒双球轻杆 · 动量守恒椭圆轨迹</title>
+<style>
+:root{--bg:#11161d;--card:#171e27;--bd:rgba(255,255,255,0.09);--fg:#e6edf3;--mut:#94a3b8;--blue:#58a6ff;--amber:#e5b567}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans CJK SC","Noto Serif CJK SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+body{padding:14px 18px 18px}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px}
+h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.5px}
+.sub{color:var(--mut);font-size:13px;margin-top:3px}
+.tag{color:var(--mut);font-size:13px;border:1px solid var(--bd);border-radius:999px;padding:4px 12px}
+.massbar{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 16px;margin-bottom:12px}
+.massbar .it{display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--bd);padding-left:14px}
+.massbar .it:first-child{border-left:none;padding-left:0}
+.massbar .k{color:var(--mut);font-size:13px}
+.massbar .v{font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.massbar .v small{font-size:16px;font-weight:600;color:var(--mut);margin-left:3px}
+.amber{color:var(--amber)} .blue{color:var(--blue)}
+.main{display:grid;grid-template-columns:1fr 372px;gap:12px}
+.stage{background:var(--card);border:1px solid var(--bd);border-radius:12px;position:relative;overflow:hidden;height:560px}
+canvas{display:block;width:100%;height:100%}
+.side{display:flex;flex-direction:column;gap:10px}
+.panel{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 14px}
+.panel h2{font-size:14px;margin:0 0 8px;color:var(--mut);font-weight:600;letter-spacing:1px}
+.btns{display:flex;gap:8px;margin-bottom:8px}
+button{background:#1f2833;color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:7px 12px;font-size:14px;cursor:pointer;font-family:inherit}
+button:hover{border-color:rgba(255,255,255,0.25)}
+button.primary{background:var(--blue);color:#0b1118;border-color:var(--blue);font-weight:700;min-width:84px}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 8px}
+.presets button{padding:6px 4px;font-size:13px;font-variant-numeric:tabular-nums}
+.presets button.on{border-color:var(--amber);color:var(--amber)}
+.row{display:grid;grid-template-columns:92px 1fr 62px;align-items:center;gap:8px;font-size:13px;margin:5px 0;color:var(--mut)}
+.row output{color:var(--fg);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);margin:0}
+.togs{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px;margin-top:6px}
+.togs label{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--fg)}
+input[type=checkbox]{accent-color:var(--blue);margin:0}
+.reads{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;font-size:13px}
+.reads div{display:flex;justify-content:space-between;border-bottom:1px dashed rgba(255,255,255,0.06);padding:2px 0}
+.reads span{color:var(--mut)} .reads b{font-weight:600;font-variant-numeric:tabular-nums}
+.deriv{margin-top:12px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 18px}
+.deriv h2{font-size:15px;margin:0 0 8px}
+.deriv .cols{display:grid;grid-template-columns:1.1fr 1.3fr 1.2fr;gap:22px;font-size:14px;line-height:1.75;color:var(--fg)}
+.deriv p{margin:0 0 4px;color:var(--mut)}
+.eq{font-family:"Noto Serif CJK SC","Times New Roman",serif;font-size:15.5px}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.86em;line-height:1.15;margin:0 2px}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 4px}
+.frac>span:last-child{padding:0 4px}
+sub,sup{font-size:.72em}
+.hl{color:var(--amber)}
+.note{color:var(--mut);font-size:13px}
+@media (max-width:980px){.main{grid-template-columns:1fr}.stage{height:460px}.massbar{grid-template-columns:repeat(2,1fr)}.deriv .cols{grid-template-columns:1fr}}
+.nowrap{white-space:nowrap}
+.stage{height:470px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>光滑水平面自由倾倒双球轻杆</h1>
+    <div class="sub">水平动量守恒 · 质心竖直下落 · 上端小球与杆上任意一点的对地轨迹都是椭圆弧</div>
+  </div>
+  <div class="tag">动量守恒椭圆轨迹专题 · 模型 ③</div>
+</header>
+
+<section class="massbar">
+  <div class="it"><span class="k">下端小球 m₁</span><span class="v" id="vM">1.00<small>kg</small></span></div>
+  <div class="it"><span class="k">上端小球 m₂</span><span class="v" id="vm">1.00<small>kg</small></span></div>
+  <div class="it"><span class="k">质量比 m₁ : m₂</span><span class="v amber" id="vR">1 : 1</span></div>
+  <div class="it"><span class="k">椭圆水平半轴 a = m₁L/(m₁+m₂)</span><span class="v blue" id="vA">1.000<small>m</small></span></div>
+  <div class="it"><span class="k">椭圆竖直半轴 b = L</span><span class="v blue" id="vB">2.000<small>m</small></span></div>
+</section>
+
+<div class="main">
+  <div class="stage"><canvas id="c"></canvas></div>
+  <div class="side">
+    <div class="panel">
+      <h2>控制</h2>
+      <div class="btns">
+        <button class="primary" id="play">暂停</button>
+        <button id="reset">重置</button>
+        <button id="step">单步</button>
+      </div>
+      <div class="note">质量比预设 m₁ : m₂</div>
+      <div class="presets" id="presets">
+        <button data-r="1">1 : 1</button>
+        <button data-r="10">10 : 1</button>
+        <button data-r="0.1">1 : 10</button>
+        <button data-r="3">3 : 1</button>
+      </div>
+      <div class="row"><label for="sR">质量比 m₁/m₂</label><input type="range" id="sR" min="-1.3" max="1.3" step="0.001"><output id="oR">1.00</output></div>
+      <div class="row"><label for="sRad">杆长 L</label><input type="range" id="sRad" min="1" max="3" step="0.1"><output id="oRad">2.0 m</output></div>
+      <div class="row"><label for="sSp">播放速度</label><input type="range" id="sSp" min="0.1" max="2" step="0.05"><output id="oSp">0.60×</output></div>
+      <div class="togs">
+        <label><input type="checkbox" id="tCom" checked>质心竖直线</label>
+        <label><input type="checkbox" id="tRel" checked>相对圆弧轨迹</label>
+        <label><input type="checkbox" id="tEll" checked>对地椭圆轨迹</label>
+        <label><input type="checkbox" id="tVec" checked>速度矢量</label>
+        <label><input type="checkbox" id="tMid" checked>杆中点轨迹</label>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>实时数据</h2>
+      <div class="reads">
+        <div><span>时间 t</span><b id="rT">0.000 s</b></div>
+        <div><span>倾角 θ</span><b id="rTh">2.0°</b></div>
+        <div><span>上端速率 |v₂|</span><b id="rV">0.00 m/s</b></div>
+        <div><span>下端速度 v₁</span><b id="rVg">0.00 m/s</b></div>
+        <div><span>质心高度 y<sub>C</sub></span><b id="rYc">—</b></div>
+        <div><span>质心水平位置</span><b id="rXc">0</b></div>
+        <div><span>机械能相对漂移</span><b id="rE">0</b></div>
+        <div><span>水平总动量</span><b id="rP">0</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="deriv">
+  <h2>原题与推导</h2>
+  <div class="cols">
+    <div>
+      <p>模型：长 L 的轻杆两端分别固定质量 m₁、m₂ 的小球，竖直立在光滑水平面上，受微小扰动从 θ₀ = 2° 由静止倒下。下端小球始终沿光滑地面滑动。θ 从竖直方向量起，取 g = 9.8 m/s²。</p>
+      <p>当 θ = 90° 时上端小球落到地面，运动结束。</p>
+    </div>
+    <div class="eq">
+      <p>水平方向不受外力，质心水平位置不变（取 x<sub>C</sub> = 0），质心竖直下落：</p>
+      <div class="nowrap">x₁ = −<span class="frac"><span>m₂</span><span>m₁ + m₂</span></span> L sinθ ， x₂ = <span class="frac"><span>m₁</span><span>m₁ + m₂</span></span> L sinθ ， y₂ = L cosθ</div>
+      <div class="nowrap">上端小球：<span class="frac"><span>x₂<sup>2</sup></span><span>a<sup>2</sup></span></span> + <span class="frac"><span>y₂<sup>2</sup></span><span>L<sup>2</sup></span></span> = 1 ， a = <span class="frac"><span>m₁ L</span><span>m₁ + m₂</span></span> ， b = L</div>
+    </div>
+    <div class="eq">
+      <p>杆上距下端 s 的任意一点（s ≠ μ₂L）也走椭圆弧：</p>
+      <div><span class="frac"><span>x<sup>2</sup></span><span>(s − μ₂ L)<sup>2</sup></span></span> + <span class="frac"><span>y<sup>2</sup></span><span>s<sup>2</sup></span></span> = 1 ， μ₂ = <span class="frac"><span>m₂</span><span>m₁ + m₂</span></span></div>
+      <div>质心所在处 s = μ₂L，x = 0，沿竖直线下落。</div>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+"use strict";
+const g = 9.8, TH0 = 2*Math.PI/180;
+const P = { m1: 1, m2: 1, L: 2.0 };
+let th = TH0, w = 0, t = 0, playing = true, speed = 0.6, done = false;
+let trail = [], midTrail = [];
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const mu2 = () => P.m2/(P.m1+P.m2);
+const lam = () => P.m1/(P.m1+P.m2);
+
+function alpha(th, w){
+  const m = mu2(), s = Math.sin(th), c = Math.cos(th);
+  return (g*s - m*P.L*w*w*s*c)/(P.L*(1 - m*c*c));
+}
+function rk4(dt){
+  const k1x = w, k1v = alpha(th, w);
+  const k2x = w + dt/2*k1v, k2v = alpha(th + dt/2*k1x, w + dt/2*k1v);
+  const k3x = w + dt/2*k2v, k3v = alpha(th + dt/2*k2x, w + dt/2*k2v);
+  const k4x = w + dt*k3v, k4v = alpha(th + dt*k3x, w + dt*k3v);
+  th += dt/6*(k1x + 2*k2x + 2*k3x + k4x);
+  w  += dt/6*(k1v + 2*k2v + 2*k3v + k4v);
+  t += dt;
+}
+function omegaAt(th){
+  const c = Math.cos(th), D = 1 - mu2()*c*c;
+  return Math.sqrt(Math.max(0, 2*g*(Math.cos(TH0) - c)/(P.L*D)));
+}
+const H = 1/2000;
+function top(){ return { x: lam()*P.L*Math.sin(th), y: P.L*Math.cos(th) }; }
+function bot(){ return { x: -mu2()*P.L*Math.sin(th), y: 0 }; }
+function mid(){ const s = 0.5*P.L; return { x: (s - mu2()*P.L)*Math.sin(th), y: s*Math.cos(th) }; }
+function pushTrail(){ trail.push(top()); midTrail.push(mid()); }
+function advance(dt){
+  let left = dt;
+  while (left > 1e-12 && !done){
+    const h = Math.min(H, left);
+    const prev = th;
+    rk4(h);
+    if (th >= Math.PI/2){
+      t -= h*(th - Math.PI/2)/Math.max(1e-12, th - prev);
+      th = Math.PI/2; w = omegaAt(th); done = true;
+    }
+    pushTrail();
+    left -= h;
+  }
+}
+function state(){
+  const L = P.L, m = mu2(), l = lam();
+  const s = Math.sin(th), c = Math.cos(th), D = 1 - m*c*c;
+  const v2x = l*L*w*c, v2y = -L*w*s, v1 = -m*L*w*c;
+  const E = 0.5*P.m2*L*L*w*w*D + P.m2*g*L*c;
+  const E0 = P.m2*g*L*Math.cos(TH0);
+  const px = P.m1*v1 + P.m2*v2x;
+  const tp = top(), bp = bot();
+  const xc = (P.m1*bp.x + P.m2*tp.x)/(P.m1+P.m2);
+  const yc = (P.m2*tp.y)/(P.m1+P.m2);
+  const a = l*L;
+  const ell = Math.abs(Math.cos(th)) < 1e-9 ? 0 : tp.x*tp.x/(a*a) + tp.y*tp.y/(L*L) - 1;
+  return { th, w, t, done, v2x, v2y, v1, E, E0, eRel: Math.abs(E-E0)/(P.m2*g*L), px, xc, yc, ell, a, b: L, x: tp.x, y: tp.y, x1: bp.x };
+}
+
+const C = { bg:'#171e27', fg:'#e6edf3', mut:'#94a3b8', blue:'#58a6ff', amber:'#e5b567' };
+function resize(){
+  const r = cv.parentElement.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width*d); cv.height = Math.round(r.height*d);
+  ctx.setTransform(d,0,0,d,0,0);
+}
+function arrow(x1,y1,x2,y2,color,width){
+  const dx = x2-x1, dy = y2-y1, L = Math.hypot(dx,dy); if (L < 2) return;
+  const ux = dx/L, uy = dy/L, hs = 9;
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2-ux*hs*0.6, y2-uy*hs*0.6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2,y2); ctx.lineTo(x2-ux*hs-uy*hs*0.45, y2-uy*hs+ux*hs*0.45); ctx.lineTo(x2-ux*hs+uy*hs*0.45, y2-uy*hs-ux*hs*0.45); ctx.closePath(); ctx.fill();
+}
+function label(txt, x, y, color, align){
+  ctx.font = '13px "Noto Sans CJK SC","Noto Serif CJK SC",sans-serif';
+  ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(txt, x, y);
+}
+function draw(){
+  const W = cv.clientWidth, Hh = cv.clientHeight;
+  ctx.fillStyle = C.bg; ctx.fillRect(0,0,W,Hh);
+  const L = P.L, l = lam(), m = mu2(), a = l*L;
+  const xmin = -Math.max(m*L, 0.35*L) - 0.45*L;
+  const xmax = Math.max(l*L, 0.35*L) + 0.55*L;
+  const ymin = -0.28*L, ymax = L + 0.32*L;
+  const sc = Math.min(W/(xmax-xmin), Hh/(ymax-ymin));
+  const ox = W/2 - (xmin+xmax)/2*sc, oy = Hh/2 + (ymin+ymax)/2*sc;
+  const rb = Math.max(7, 0.055*L*sc);
+  const X = x => ox + x*sc, Y = y => oy - y*sc - rb;
+  const tp = top(), bp = bot(), mp = mid();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(W, Y(0)); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+  for (let x = 8; x < W; x += 16){ ctx.beginPath(); ctx.moveTo(x, Y(0)+2); ctx.lineTo(x-7, Y(0)+9); ctx.stroke(); }
+  label('光滑水平面', W-12, Y(0)+20, C.mut, 'right');
+
+  if ($('tCom').checked){
+    ctx.strokeStyle = C.amber; ctx.lineWidth = 1.3; ctx.setLineDash([6,5]);
+    ctx.beginPath(); ctx.moveTo(X(0), Y(ymax-0.03*L)); ctx.lineTo(X(0), Y(0)); ctx.stroke();
+    ctx.setLineDash([]);
+    label('质心竖直下落 x = 0', X(0)+7, Y(ymax-0.09*L), C.amber);
+    // COM point
+    const yc = m*L*Math.cos(th);
+    ctx.strokeStyle = C.amber; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(X(0), Y(yc), 4.5, 0, Math.PI*2); ctx.stroke();
+    label('C', X(0)-9, Y(yc), C.amber, 'right');
+  }
+  if ($('tEll').checked){
+    ctx.strokeStyle = 'rgba(88,166,255,0.55)'; ctx.lineWidth = 1.4; ctx.setLineDash([7,5]);
+    ctx.beginPath(); ctx.ellipse(X(0), Y(0), a*sc, L*sc, 0, Math.PI*1.5, Math.PI*2, false); ctx.stroke();
+    ctx.setLineDash([]);
+    label('a = ' + a.toFixed(3) + ' m', X(a)+8, Y(0.08*L), C.blue);
+    label('b = L = ' + L.toFixed(2) + ' m', X(0)+8, Y(L*0.55), C.blue);
+  }
+  // relative circle centered on bottom ball
+  if ($('tRel').checked){
+    ctx.strokeStyle = 'rgba(148,163,184,0.7)'; ctx.lineWidth = 1.3; ctx.setLineDash([3,5]);
+    ctx.beginPath(); ctx.arc(X(bp.x), Y(0), L*sc, -Math.PI/2, 0, false); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // mid-rod ellipse
+  if ($('tMid').checked){
+    const s = 0.5*L, A = s - m*L;
+    if (Math.abs(A) > 1e-6){
+      ctx.strokeStyle = 'rgba(230,237,243,0.45)'; ctx.lineWidth = 1.2; ctx.setLineDash([2,4]);
+      ctx.beginPath();
+      const a0 = A > 0 ? -Math.PI/2 : Math.PI, a1 = A > 0 ? 0 : Math.PI*1.5;
+      // parametric: x = A sinθ, y = s cosθ, θ 0..π/2
+      for (let i = 0; i <= 80; i++){ const q = (Math.PI/2)*i/80; const px = A*Math.sin(q), py = s*Math.cos(q); i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py)); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (midTrail.length > 1){
+      ctx.strokeStyle = 'rgba(230,237,243,0.85)'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); midTrail.forEach((p,i)=> i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); ctx.stroke();
+    }
+    ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(X(mp.x), Y(mp.y), 4, 0, Math.PI*2); ctx.fill();
+  }
+  if (trail.length > 1){
+    ctx.strokeStyle = C.blue; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+    ctx.beginPath(); trail.forEach((p,i)=> i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); ctx.stroke();
+  }
+  // rod
+  ctx.strokeStyle = 'rgba(230,237,243,0.8)'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(X(bp.x), Y(bp.y)); ctx.lineTo(X(tp.x), Y(tp.y)); ctx.stroke();
+
+  const st = state();
+  const r1 = Math.max(7, 0.05*L*sc*Math.min(1.25, Math.max(0.8, Math.pow(P.m1/P.m2, 1/6)))), r2 = Math.max(7, 0.05*L*sc*Math.min(1.25, Math.max(0.8, Math.pow(P.m2/P.m1, 1/6))));
+  if ($('tVec').checked){
+    const sp = Math.hypot(st.v2x, st.v2y);
+    if (sp > 0.05){
+      const k = 0.12*L*sc;
+      const ex = X(tp.x) + st.v2x*k, ey = Y(tp.y) - st.v2y*k;
+      arrow(X(tp.x), Y(tp.y), ex, ey, C.blue, 2);
+      label('v₂', ex+7, ey+6, C.blue);
+    }
+    if (Math.abs(st.v1) > 0.03){
+      const k = 0.12*L*sc;
+      const ex = X(bp.x) + st.v1*k, ey = Y(0) - 0;
+      arrow(X(bp.x), Y(0) - r1 - 14, ex, Y(0) - r1 - 14, C.amber, 2);
+      label('v₁', ex + (st.v1<0?-8:8), Y(0)-r1-26, C.amber, st.v1<0?'right':'left');
+    }
+  }
+  // bottom ball
+  ctx.fillStyle = '#c9d4df'; ctx.beginPath(); ctx.arc(X(bp.x), Y(0), r1, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+  label('m₁', X(bp.x), Y(0)+r1+13, C.fg, 'center');
+  // top ball
+  ctx.fillStyle = C.blue; ctx.beginPath(); ctx.arc(X(tp.x), Y(tp.y), r2, 0, Math.PI*2); ctx.fill();
+  label('m₂', X(tp.x)-r2-8, Y(tp.y)-r2-4, C.blue, 'right');
+
+  const lx = 14; let ly = 18;
+  const leg = [];
+  if ($('tEll').checked) leg.push([C.blue, [7,5], '上端小球的对地椭圆']);
+  leg.push([C.blue, null, '上端小球轨迹']);
+  if ($('tMid').checked) leg.push(['rgba(230,237,243,0.85)', [2,4], '杆中点轨迹（椭圆）']);
+  if ($('tRel').checked) leg.push(['rgba(148,163,184,0.9)', [3,5], '相对下端小球的圆弧']);
+  if ($('tCom').checked) leg.push([C.amber, [6,5], '质心竖直下落线']);
+  for (const [col, dash, txt] of leg){
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx+26, ly); ctx.stroke(); ctx.setLineDash([]);
+    label(txt, lx+32, ly, C.fg);
+    ly += 20;
+  }
+  if (done) label('上端小球落地，θ = 90°', W-14, 18, C.amber, 'right');
+}
+
+function fmtRatio(M, m){
+  const r = M/m;
+  if (r >= 1) return (Math.abs(r-Math.round(r))<0.005 ? String(Math.round(r)) : r.toFixed(2)) + ' : 1';
+  const q = 1/r; return '1 : ' + (Math.abs(q-Math.round(q))<0.005 ? String(Math.round(q)) : q.toFixed(2));
+}
+function syncMass(){
+  $('vM').innerHTML = P.m1.toFixed(2) + '<small>kg</small>';
+  $('vm').innerHTML = P.m2.toFixed(2) + '<small>kg</small>';
+  $('vR').textContent = fmtRatio(P.m1, P.m2);
+  $('vA').innerHTML = (lam()*P.L).toFixed(3) + '<small>m</small>';
+  $('vB').innerHTML = P.L.toFixed(3) + '<small>m</small>';
+  $('oR').textContent = (P.m1/P.m2).toFixed(2);
+  $('oRad').textContent = P.L.toFixed(1) + ' m';
+  document.querySelectorAll('#presets button').forEach(bt => bt.classList.toggle('on', Math.abs(Math.log(P.m1/P.m2) - Math.log(+bt.dataset.r)) < 0.004));
+}
+function reset(){ th = TH0; w = 0; t = 0; done = false; trail = []; midTrail = []; pushTrail(); syncMass(); updateReads(); draw(); }
+function updateReads(){
+  const s = state();
+  $('rT').textContent = s.t.toFixed(3) + ' s';
+  $('rTh').textContent = (s.th*180/Math.PI).toFixed(1) + '°';
+  $('rV').textContent = Math.hypot(s.v2x, s.v2y).toFixed(2) + ' m/s';
+  $('rVg').textContent = s.v1.toFixed(2).replace('-', '−') + ' m/s';
+  $('rYc').textContent = s.yc.toFixed(3) + ' m';
+  $('rXc').textContent = s.xc.toExponential(1) + ' m';
+  $('rE').textContent = s.eRel.toExponential(1);
+  $('rP').textContent = Math.abs(s.px).toExponential(1) + ' kg·m/s';
+}
+$('play').onclick = () => { if (done) reset(); playing = !playing; $('play').textContent = playing ? '暂停' : '播放'; };
+$('reset').onclick = reset;
+$('step').onclick = () => { playing = false; $('play').textContent = '播放'; advance(1/30); updateReads(); draw(); };
+$('sR').oninput = e => { P.m1 = P.m2*Math.pow(10, +e.target.value); reset(); };
+$('sRad').oninput = e => { P.L = +e.target.value; reset(); };
+$('sSp').oninput = e => { speed = +e.target.value; $('oSp').textContent = speed.toFixed(2) + '×'; };
+document.querySelectorAll('#presets button').forEach(bt => bt.onclick = () => { const r = +bt.dataset.r; P.m1 = P.m2*r; $('sR').value = Math.log10(r); reset(); });
+['tCom','tRel','tEll','tVec','tMid'].forEach(id => $(id).onchange = draw);
+$('sR').value = Math.log10(P.m1/P.m2);
+$('sSp').value = speed;
+
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  if (playing && !done){ advance(dt*speed); }
+  if (done && playing){ playing = false; $('play').textContent = '重播'; }
+  updateReads(); draw();
+  requestAnimationFrame(loop);
+}
+window.addEventListener('resize', () => { resize(); draw(); });
+resize(); reset();
+requestAnimationFrame(loop);
+
+window.__sim = {
+  reset, advance, state, params: P,
+  setRatio(r){ P.m1 = P.m2*r; $('sR').value = Math.log10(r); reset(); },
+  pause(){ playing = false; $('play').textContent = '播放'; },
+  draw
+};
+window.__ready = true;
+})();
+</script>
+</body>
+</html>

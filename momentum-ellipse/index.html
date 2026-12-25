@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>动量守恒与椭圆轨迹专题</title>
+<meta name="description" content="动量守恒与椭圆轨迹专题：六个单文件物理模拟，说明水平动量守恒如何把相对圆或椭圆约束压缩成地面系椭圆。">
+<style>
+:root{
+  --bg:#11161d;
+  --card:#171e27;
+  --bd:rgba(255,255,255,0.09);
+  --fg:#e6edf3;
+  --mut:#94a3b8;
+  --blue:#58a6ff;
+  --amber:#e5b567;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.65}
+body{padding:28px 20px 48px}
+.wrap{max-width:1080px;margin:0 auto}
+header{margin-bottom:22px}
+.kicker{color:var(--mut);font-size:13px;letter-spacing:.08em;margin:0 0 8px}
+h1{margin:0;font-size:clamp(26px,4vw,36px);font-weight:700;letter-spacing:.02em;line-height:1.25}
+.lead{margin:10px 0 0;color:var(--mut);font-size:15px;max-width:46em}
+.principle,.card{
+  background:var(--card);
+  border:1px solid var(--bd);
+  border-radius:14px;
+}
+.principle{padding:20px 22px;margin-bottom:22px}
+.principle h2,.grid h2{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--mut);letter-spacing:.06em}
+.principle p{margin:0 0 12px;color:var(--fg)}
+.principle p:last-child{margin-bottom:0}
+.eq{
+  display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+  margin:14px 0;padding:12px 14px;
+  border:1px solid var(--bd);border-radius:10px;
+  color:var(--fg);font-variant-numeric:tabular-nums;
+}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .2em;line-height:1.15}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 .28em .08em}
+.frac > span:last-child{padding:.08em .28em 0}
+.blue{color:var(--blue)}
+.amber{color:var(--amber)}
+.note{color:var(--mut);font-size:14px}
+.grid-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 12px}
+.grid-head h2{margin:0}
+.grid-head span{color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{
+  display:flex;flex-direction:column;gap:10px;
+  padding:18px 18px 16px;
+  color:inherit;text-decoration:none;
+  min-height:100%;
+}
+.card:hover,.card:focus-visible{border-color:rgba(88,166,255,.45);outline:none}
+.card:focus-visible{box-shadow:0 0 0 2px rgba(88,166,255,.35)}
+.num{color:var(--blue);font-size:12px;letter-spacing:.08em;font-weight:600}
+.card h3{margin:0;font-size:18px;line-height:1.35;font-weight:650}
+.card p{margin:0;color:var(--mut);font-size:14px}
+.meta{margin-top:auto;padding-top:8px;color:var(--fg);font-size:14px}
+.go{color:var(--amber);font-size:13px;font-weight:600}
+footer{margin-top:28px;color:var(--mut);font-size:13px}
+@media (max-width:760px){
+  body{padding:20px 14px 36px}
+  .principle{padding:16px}
+  .grid{grid-template-columns:1fr}
+  .card{padding:16px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">高中物理 · 单文件模拟</p>
+    <h1>动量守恒与椭圆轨迹专题</h1>
+    <p class="lead">六个零依赖网页，共用同一条主线：水平方向不受外力时，相对约束被质心关系线性压缩，小球在地面系里走出椭圆。</p>
+  </header>
+
+  <section class="principle" aria-labelledby="principle-title">
+    <h2 id="principle-title">统一原理</h2>
+    <p>若系统初始静止，且水平方向不受外力，则水平动量守恒，质心的水平位置保持不变：</p>
+    <div class="eq">
+      <span><i>m</i> <i>x</i><sub>1</sub> + <i>M</i> <i>x</i><sub>2</sub> = 常量</span>
+    </div>
+    <p>小球相对滑块、凹槽或圆柱的运动如果被约束在圆或椭圆上，地面系里它的水平位移会被乘上因子
+      <span class="frac blue"><span><i>M</i></span><span><i>M</i> + <i>m</i></span></span>。
+      竖直方向通常不受这层压缩，于是相对圆变成地面系椭圆：水平半轴缩短，竖直半轴保持原长。</p>
+    <p>以滑块加单摆为例，摆长为 <i>L</i> 时，对地半轴是
+      <span class="frac"><span><i>a</i> = <i>M L</i></span><span><i>M</i> + <i>m</i></span></span>，
+      <i>b</i> = <i>L</i>。半圆凹槽把 <i>L</i> 换成半径 <i>R</i>，结论相同。</p>
+    <p>2023 年湖南卷把凹槽本身做成半椭圆，半轴为 <i>a</i>、<i>b</i>。当质量比调到
+      <span class="frac amber"><span><i>M</i></span><span><i>m</i></span></span>
+      =
+      <span class="frac amber"><span><i>b</i></span><span><i>a</i> − <i>b</i></span></span>
+      时，水平压缩恰好抵消凹槽椭圆的拉长，小球相对地面的轨迹退化成圆。</p>
+    <p class="note">下面六张卡片按同一原理排列。点进任一模型即可打开对应的交互模拟。</p>
+  </section>
+
+  <div class="grid-head">
+    <h2>六个模型</h2>
+    <span>相对路径打开各模拟页</span>
+  </div>
+
+  <section class="grid" aria-label="六个模拟模型">
+    <a class="card" href="../movable-pendulum-sim/">
+      <span class="num">模型 1</span>
+      <h3>光滑滑块 + 单摆 / 轻杆</h3>
+      <p>滑块在光滑水平轨道上，摆球相对滑块走圆弧；相对地面被横向压缩成椭圆。</p>
+      <div class="meta">半轴
+        <span class="frac"><span><i>a</i> = <i>M L</i></span><span><i>M</i> + <i>m</i></span></span>，
+        <i>b</i> = <i>L</i>
+      </div>
+      <span class="go">打开模拟 →</span>
+    </a>
+
+    <a class="card" href="../semicircular-groove-ellipse/">
+      <span class="num">模型 2</span>
+      <h3>光滑半圆凹槽 + 小球</h3>
+      <p>小球沿可动半圆槽下滑。支持力一般不与对地速度垂直，因此支持力做功。经典轴比 3:1 对应质量比。</p>
+      <div class="meta">半轴
+        <span class="frac"><span><i>a</i> = <i>M R</i></span><span><i>M</i> + <i>m</i></span></span>，
+        <i>b</i> = <i>R</i>
+      </div>
+      <span class="go">打开模拟 →</span>
+    </a>
+
+    <a class="card" href="../hunan-2023-physics-q15-sim/">
+      <span class="num">模型 3</span>
+      <h3>2023 湖南高考压轴题：半椭圆凹槽 + 小球</h3>
+      <p>可动半椭圆凹槽。调节质量比后，地面系椭圆可以退回成圆，并对照第 15 题三个小问。</p>
+      <div class="meta">
+        <span class="frac"><span><i>M</i></span><span><i>m</i></span></span>
+        =
+        <span class="frac"><span><i>b</i></span><span><i>a</i> − <i>b</i></span></span>
+        时椭圆退化成圆
+      </div>
+      <span class="go">打开模拟 →</span>
+    </a>
+
+    <a class="card" href="../movable-cylinder-ellipse/">
+      <span class="num">模型 4</span>
+      <h3>光滑圆柱顶端 + 小球滑落</h3>
+      <p>小球从可动圆柱顶端滑下。脱离前对地轨迹是椭圆弧，支持力降为零后沿抛物线飞出。</p>
+      <div class="meta">脱离前椭圆弧，脱离后切出抛物线</div>
+      <span class="go">打开模拟 →</span>
+    </a>
+
+    <a class="card" href="../hunan-2026-mock3-q3-sim/">
+      <span class="num">模型 5</span>
+      <h3>2026 湖南三模第 3 题：三球双轻杆对称展开</h3>
+      <p>A、B、C 三球由两根轻杆铰接，从竖直静止释放。质心水平位置不变，B 球下落时向一侧偏移。</p>
+      <div class="meta">B 球轨迹 <i>y</i><sup>2</sup> + 9<i>x</i><sup>2</sup> = <i>L</i><sup>2</sup></div>
+      <span class="go">打开模拟 →</span>
+    </a>
+
+    <a class="card" href="../falling-rod-ellipse/">
+      <span class="num">模型 6</span>
+      <h3>光滑水平面自由倾倒双球轻杆</h3>
+      <p>双球轻杆在光滑水平面上自由倾倒。质心竖直下落，顶端小球与杆上各点走出椭圆弧。</p>
+      <div class="meta">质心竖直下落，顶球与杆上各点走椭圆弧</div>
+      <span class="go">打开模拟 →</span>
+    </a>
+  </section>
+
+  <footer>各模拟均为单文件 HTML，可直接在浏览器中打开。本页不引用外部字体、脚本或样式库。</footer>
+</div>
+</body>
+</html>
