@@ -23,6 +23,12 @@ Grok 做的东西按文件夹分类放在这个仓库，通过 GitHub Pages 发�
 - `movable-cylinder-ellipse/` — 光滑圆柱顶端 + 小球滑落 · 椭圆弧切出抛物线：https://huyue66666.github.io/grok/movable-cylinder-ellipse/
 - `falling-rod-ellipse/` — 光滑水平面自由倾倒双球轻杆 · 动量守恒椭圆轨迹：https://huyue66666.github.io/grok/falling-rod-ellipse/
 - `double-pendulum-chaos/` — 双摆混沌与蝴蝶效应：https://huyue66666.github.io/grok/double-pendulum-chaos/
+- `unequal-rails-two-rods/` — 不等宽导轨双导体棒 · 电磁感应推导与核对：https://huyue66666.github.io/grok/unequal-rails-two-rods/
+- `forced-oscillation-resonance/` — 受迫振动与共振 · 物理互动仿真：https://huyue66666.github.io/grok/forced-oscillation-resonance/
+- `numerical-integration-cheatsheet/` — 物理仿真与科学计算 · 数值积分方法速查手册：https://huyue66666.github.io/grok/numerical-integration-cheatsheet/
+- `hunan-2024-physics-q15/` — 2024 湖南高考物理第 15 题 · 圆环双球碰撞仿真：https://huyue66666.github.io/grok/hunan-2024-physics-q15/
+- `hunan-2025-physics-q15/` — 2025 湖南高考物理第 15 题 · 机器人与可动滑杆仿真（已修正可动滑杆方程）：https://huyue66666.github.io/grok/hunan-2025-physics-q15/
+- `hunan-2026-physics-q15/` — 2026 湖南高考物理第 15 题 · 滑杆脱落与弹跳仿真：https://huyue66666.github.io/grok/hunan-2026-physics-q15/
 
 ## 物理沙盒
 

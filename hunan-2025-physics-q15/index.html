@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>机器人杂技仿真 · 2025 湖南物理第15题</title>
+<style>
+:root{--bg:#11161d;--line:#2b333e;--fg:#d9dee5;--mut:#8b95a3;--blue:#58a6ff;--amb:#e5b567}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1180px;margin:auto;padding:14px}
+h1{font-size:16px;font-weight:500;color:var(--mut);margin:0 0 6px}
+#big{display:flex;flex-wrap:wrap;gap:4px 34px;font-size:clamp(19px,3vw,28px);font-weight:700;border-bottom:1px solid var(--line);padding-bottom:8px}
+#stage{color:var(--amb)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);border-radius:5px;padding:4px 12px;cursor:pointer}
+button.on{border-color:var(--amb);color:var(--amb)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue)}
+input[type=range]{accent-color:var(--amb);width:220px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px}
+canvas{width:100%;display:block;border:1px solid var(--line);border-radius:6px}
+aside h2{font-size:16px;margin:0 0 4px;color:var(--amb)}
+aside p{margin:4px 0}
+#live{border-top:1px solid var(--line);margin-top:10px;padding-top:8px;font-variant-numeric:tabular-nums;white-space:pre-line}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>2025 湖南高考物理第15题 · 机器人杂技（以 L = 1、g = 1 为单位计算）</h1>
+<div id="big"><span id="ratio"></span><span id="xcm"></span><span id="stage"></span></div>
+<div class="bar">
+<button data-m="1">(1) 固定 · 最低点</button><button data-m="2">(2) 固定 · 击中A</button><button data-m="3">(3) 滑杆可动 · 击中A</button>
+</div>
+<div class="bar">
+<label for="k">质量比 k = M/m：<b id="kv"></b></label><input id="k" type="range" min="1" max="20" step="1" value="2">
+<button data-k="1">k=1（v 最小）</button><button data-k="2">2</button><button data-k="5">5</button><button data-k="10">10</button>
+</div>
+<div class="bar">
+<button id="play">播放</button><button id="slow">慢动作</button><button id="reset">重置</button>
+<label><input type="checkbox" id="showC" checked> 质心竖线</label>
+<label><input type="checkbox" id="showT" checked> 轨迹（实线：摆动；虚线：抛物线）</label>
+</div>
+<div class="wrap">
+<canvas id="cv" aria-label="机器人运动仿真画面"></canvas>
+<aside><div id="theory"></div><div id="live"></div></aside>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),g2=cv.getContext('2d');
+const REL=-217*Math.PI/180, DT=0.0005;
+let mode=2,k=2,playing=false,slow=false,s;
+
+const mu=()=>mode===3?k/(k+1):1;
+const v0=()=>mode===1?1:mode===2?Math.sqrt(3.7):Math.sqrt(0.9*k/(k+1)+2.8);
+function acc(th,w){
+  const m=mu(),sn=Math.sin(th),c=Math.cos(th);
+  return -c*(1+(m-1)*sn*w*w)/(c*c+m*sn*sn);
+}
+function rk4(th,w,h){
+  const a1=acc(th,w),a2=acc(th+h/2*w,w+h/2*a1),w2=w+h/2*a1,
+  w3=w+h/2*a2,a3=acc(th+h/2*w2,w3),w4=w+h*a3,a4=acc(th+h*w3,w4);
+  return [th+h/6*(w+2*w2+2*w3+w4),w+h/6*(a1+2*a2+2*a3+a4)];
+}
+/* 由相对角 θ 得到地面系的位置与速度 */
+function swingState(th,w){
+  const c=Math.cos(th),sn=Math.sin(th),m=mu();
+  const xc=mode===3?1/(k+1):0;
+  const xb=mode===3?xc-c/(k+1):0;
+  const V=mode===3?sn*w/(k+1):0;
+  return {xb,V,x:xb+c,y:sn,vx:-m*sn*w,vy:c*w};
+}
+function reset(){
+  playing=false;
+  s={th:0,w:-v0(),t:0,phase:'swing',hold:0,tp:0,sw:[],pr:[],low:false,info:''};
+  Object.assign(s,swingState(s.th,s.w));
+  s.sw.push([s.x,s.y]);
+  ui();
+}
+function step(h){
+  if(s.phase==='swing'){
+    let [th,w]=rk4(s.th,s.w,h);
+    if(mode!==1&&th<=REL){
+      h*=(s.th-REL)/(s.th-th);
+      [th,w]=rk4(s.th,s.w,h);
+      th=REL;
+      s.phase='release';s.hold=1.4;
+    }
+    const lowNow=mode===1&&!s.low&&th<=-Math.PI/2;
+    s.th=th;s.w=w;s.t+=h;
+    Object.assign(s,swingState(th,w));
+    if(s.t<12)s.sw.push([s.x,s.y]);
+    if(s.phase==='release')s.r={x:s.x,y:s.y,vx:s.vx,vy:s.vy,xb:s.xb,V:s.V};
+    if(lowNow){s.low=true;playing=false;s.info='最低点：v底 = √(3gL)，F = 4mg（点播放继续摆动）';ui();}
+  }else if(s.phase==='fly'){
+    const r=s.r,T=(1-r.x)/r.vx;
+    s.tp=Math.min(s.tp+h,T);s.t+=h;
+    const t=s.tp;
+    s.x=r.x+r.vx*t;s.y=r.y+r.vy*t-t*t/2;s.vy=r.vy-t;s.xb=r.xb+r.V*t;
+    s.pr.push([s.x,s.y]);
+    if(t>=T){s.phase='hit';playing=false;ui();}
+  }
+}
+function tension(){
+  const m=mu(),c=Math.cos(s.th),sn=Math.sin(s.th),a=acc(s.th,s.w),w2=s.w*s.w;
+  const ax=-m*(c*w2+sn*a),ay=-sn*w2+c*a;
+  return -(ax*c+ay*sn)-sn;
+}
+function draw(){
+  const W=cv.clientWidth,H=Math.round(W*0.82),d=devicePixelRatio||1;
+  if(cv.width!==Math.round(W*d)){cv.width=W*d;cv.height=H*d;}
+  g2.setTransform(d,0,0,d,0,0);g2.clearRect(0,0,W,H);
+  const u=W/3.4,X=x=>(x+1.35)*u,Y=y=>H-(y+1.25)*u;
+  const line=(pts,col,dash=[],wd=2)=>{g2.beginPath();g2.setLineDash(dash);g2.strokeStyle=col;g2.lineWidth=wd;
+    pts.forEach((p,i)=>i?g2.lineTo(X(p[0]),Y(p[1])):g2.moveTo(X(p[0]),Y(p[1])));g2.stroke();g2.setLineDash([]);};
+  const dot=(x,y,r,col)=>{g2.beginPath();g2.arc(X(x),Y(y),r,0,7);g2.fillStyle=col;g2.fill();};
+  const text=(t,x,y,col='#8b95a3')=>{g2.fillStyle=col;g2.font='13px system-ui,sans-serif';g2.fillText(t,X(x),Y(y));};
+  line([[-1.35,0],[2.05,0]],'#3a4350',[],3);
+  g2.fillStyle='#2b333e';g2.fillRect(X(1),Y(1.2),W-X(1),0.1*u);
+  line([[1,1.2],[2.05,1.2]],'#d9dee5');
+  line([[1,0],[1,1.2]],'#3a4350',[3,5],1);
+  dot(1,1.2,5,'#e5b567');text('A(L, 1.2L)',1.05,1.25,'#d9dee5');
+  dot(0,0,3,'#8b95a3');text('O',-0.03,-0.14);
+  dot(1,0,3,'#8b95a3');text('B(L, 0)',1.04,-0.14);
+  if($('showC').checked&&mode===3){
+    const xc=1/(k+1);
+    line([[xc,-1.25],[xc,1.6]],'#e5b567',[8,6],1);
+    text('质心竖线 x = L/(k+1)',xc+0.03,1.43,'#e5b567');
+  }
+  if($('showT').checked){line(s.sw,'#58a6ff');line(s.pr,'#58a6ff',[7,6]);}
+  if(s.phase==='swing'||s.phase==='release')line([[s.xb,0],[s.x,s.y]],'#d9dee5',[],1.5);
+  else line([[s.xb,0],[s.xb,-0.25]],'#8b95a3',[],1);
+  g2.fillStyle='#e5b567';g2.fillRect(X(s.xb)-22,Y(0)-7,44,14);
+  dot(s.x,s.y,9,'#58a6ff');
+  if(s.phase==='release'){
+    line([[s.x,s.y],[s.x+s.vx*0.3,s.y+s.vy*0.3]],'#e5b567',[],3);
+    text('松绳：轻绳与水平成 37°',s.x-0.45,s.y+0.62,'#e5b567');
+  }
+  if(s.phase==='hit'){g2.beginPath();g2.arc(X(1),Y(1.2),16,0,7);g2.strokeStyle='#e5b567';g2.lineWidth=3;g2.stroke();}
+}
+function readout(){
+  const names={swing:'摆动',release:'松绳瞬间',fly:'斜抛',hit:'击中 A 点'};
+  $('stage').textContent='阶段：'+names[s.phase];
+  $('ratio').textContent=mode===3?'M : m = '+k+' : 1':'滑杆固定';
+  const xcm=(k*s.xb+s.x)/(k+1);
+  $('xcm').textContent=mode===3?'质心 x_cm = '+xcm.toFixed(3)+' L':'x_cm：不适用（轨道外力固定滑杆）';
+  const V=mode===3?(s.phase==='fly'||s.phase==='hit'?s.r.V:s.V):0;
+  const E=(s.vx**2+s.vy**2)/2+(mode===3?k*V*V/2:0)+s.y;
+  let t='t = '+s.t.toFixed(2)+' √(L/g)\n机器人 ('+s.x.toFixed(3)+', '+s.y.toFixed(3)+') L\n对地速率 '+Math.hypot(s.vx,s.vy).toFixed(3)+' √(gL)\n';
+  if(mode===3)t+='滑杆位移 '+s.xb.toFixed(3)+' L，速度 '+V.toFixed(3)+' √(gL)\n水平总动量 / m = '+(s.vx+k*V).toFixed(4)+'\n';
+  if(s.phase==='swing'||s.phase==='release')t+='绳拉力 F = '+tension().toFixed(3)+' mg\n';
+  t+='机械能漂移 ΔE = '+(E-v0()**2/2).toExponential(1)+' mgL';
+  if(s.info)t+='\n'+s.info;
+  $('live').textContent=t;
+}
+function theory(){
+  const f=v0().toFixed(3);
+  if(mode===1)return '<h2>第(1)问　v = √(gL)</h2><p>机械能守恒：½mv<sub>底</sub><sup>2</sup> = ½mv<sup>2</sup> + mgL</p><p>v<sub>底</sub> = √(3gL)</p><p>F − mg = mv<sub>底</sub><sup>2</sup>/L，故 F = 4mg</p>';
+  if(mode===2)return '<h2>第(2)问　滑杆固定</h2><p>松绳点 (−0.8L, 0.6L)，速度与水平成 53°</p><p>斜抛过 A：v<sub>2</sub> = √(5gL/2)</p><p>v<sup>2</sup> = v<sub>2</sub><sup>2</sup> + 2g·0.6L</p><p>v = √(37gL/10) ≈ '+f+'√(gL)</p>';
+  return '<h2>第(3)问　M = '+k+'m</h2><p>水平动量守恒，x<sub>cm</sub> = L/(k+1) = '+(1/(k+1)).toFixed(3)+'L</p><p>地面系摆动轨迹为椭圆弧：半轴 kL/(k+1)、L</p><p>松绳时 x<sub>杆</sub> = 1.8L/(k+1) = '+(1.8/(k+1)).toFixed(3)+'L</p><p>x<sub>机</sub> = x<sub>杆</sub> − 0.8L</p><p>相对速度 u = √(5gL/2)</p><p>v = √[9k·gL/(10(k+1)) + 14gL/5] ≈ '+f+'√(gL)</p><p>k ≥ 1 时，k = 1 取最小值 v<sub>min</sub> = √(13gL/4) ≈ 1.803√(gL)</p>';
+}
+function ui(){
+  $('kv').textContent=k;$('k').value=k;
+  $('theory').innerHTML=theory();
+  $('play').textContent=playing?'暂停':'播放';
+  $('slow').className=slow?'on':'';
+  document.querySelectorAll('[data-m]').forEach(b=>b.className=+b.dataset.m===mode?'on':'');
+}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=+b.dataset.m;reset();});
+const setK=n=>{k=+n;mode=3;reset();};
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>setK(b.dataset.k));
+$('k').oninput=e=>setK(e.target.value);
+$('play').onclick=()=>{if(s.phase==='hit')reset();playing=!playing;s.info='';ui();};
+$('slow').onclick=()=>{slow=!slow;ui();};
+$('reset').onclick=reset;
+let last=null,acct=0;
+function frame(now){
+  const real=last===null?0:Math.min((now-last)/1000,0.05);last=now;
+  if(playing){
+    if(s.phase==='release'){s.hold-=real;if(s.hold<=0)s.phase='fly';}
+    else{
+      acct+=real*(slow?0.25:1);
+      while(acct>=DT&&playing&&(s.phase==='swing'||s.phase==='fly')){step(DT);acct-=DT;}
+      if(s.phase==='release')acct=0;
+    }
+  }else acct=0;
+  draw();readout();requestAnimationFrame(frame);
+}
+reset();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

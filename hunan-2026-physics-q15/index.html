@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2026湖南高考物理15题 · 轻杆倒落与弹射分裂</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11161d;color:#d5dae1;font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;padding:16px;color-scheme:dark}
+h1{font-size:17px;font-weight:600;margin:0 0 6px}
+#hud{font-size:clamp(20px,3vw,30px);font-weight:700;display:flex;flex-wrap:wrap;gap:4px 28px;margin-bottom:10px}
+#hud b{color:#58a6ff}#hud #stage{color:#e5b567}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
+button{background:#1a212b;color:#d5dae1;border:1px solid #333d4a;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+button.on{border-color:#58a6ff;color:#58a6ff}
+input[type=range]{accent-color:#58a6ff;vertical-align:middle;width:170px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+canvas{width:100%;height:max(460px,calc(100vh - 210px));background:#0e1319;border:1px solid #252e39;border-radius:8px}
+aside section{border-top:1px solid #2a3340;padding:8px 0}
+aside h2{font-size:14px;margin:0 0 4px;color:#8c96a3}
+.r{display:flex;justify-content:space-between;gap:8px}
+.r span:last-child{font-variant-numeric:tabular-nums;text-align:right}
+.note{color:#e5b567;font-size:13px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<h1>2026 湖南高考物理第 15 题：轻杆倒落、脱离抛体、触地反弹与弹射分裂</h1>
+<div id="hud"><span id="pk"></span><span id="pt"></span><span id="stage"></span></div>
+<div class="bar" id="presets">
+<button data-m="land">仅看到落地</button><button data-m="bounce">反弹不分裂</button><button data-m="k1">分裂 k = 1（能量最小）</button><button data-m="kn">分裂 k ≠ 1</button>
+</div>
+<div class="bar">
+<label>θ <input id="th" type="range" min="5" max="50" step="1" value="15"></label>
+<label>k <input id="k" type="range" min="0.5" max="4" step="0.1" value="1"></label>
+<button id="play">暂停</button><button id="slow">慢动作</button><button id="reset">重置</button>
+</div>
+<main>
+<canvas id="c" aria-label="运动仿真画面"></canvas>
+<aside id="info"></aside>
+</main>
+<script>
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+const BLUE='#58a6ff',AMB='#e5b567',GRAY='#8c96a3',WHITE='#d5dae1';
+// 单位制：L = 1，g = 1（时间单位 √(L/g)，速度单位 √(gL)）
+const beta=Math.acos(2/3),sb=Math.sin(beta),v1=Math.sqrt(2/3),v=Math.SQRT2,
+ vx=Math.sqrt(8/27),vy=Math.sqrt(46/27),al=Math.atan2(vy,vx);
+const phi0=0.06,T1=Math.log(Math.tan(beta/4)/Math.tan(phi0/4)),fall=vy-v1*sb,T2=T1+fall,
+ xL=sb+vx*fall;
+let mode='k1',t=0,playing=true,slow=false,hold=0,last=0,P;
+
+function params(){
+ const th=+$('th').value,r=th*Math.PI/180,k=mode==='k1'?1:+$('k').value;
+ const frag=(speed,ang)=>{const ux=speed*Math.cos(ang),uy=speed*Math.sin(ang),T=2*uy;return{speed,ang,ux,uy,T,x:xL+ux*T}};
+ const split=mode==='k1'||mode==='kn';
+ const a=frag((1+k)*v/(2*k*Math.cos(r)),al+r),b=frag((1+k)*v/(2*Math.cos(r)),al-r),n=frag(v,al);
+ const end=mode==='land'?T2:T2+(split?Math.max(a.T,b.T):n.T);
+ P={th,r,k,split,a,b,n,end,E:(1+k)**2/(4*k*Math.cos(r)**2)-1};
+}
+// 0~T2 阶段小球位置
+function ball(s){
+ if(s<=T1){const p=4*Math.atan(Math.tan(phi0/4)*Math.exp(s));return[Math.sin(p),Math.cos(p),p]}
+ const u=Math.min(s,T2)-T1;
+ return[sb+v1*(2/3)*u,Math.max(0,2/3-v1*sb*u-u*u/2),beta];
+}
+const fly=(f,u)=>{u=Math.max(0,Math.min(u,f.T));return[xL+f.ux*u,Math.max(0,f.uy*u-u*u/2)]};
+
+function stageName(){
+ if(t<T1)return'杆约束倒落';
+ if(t<T1+0.18)return'弹力为 0 · 脱离';
+ if(t<T2)return'抛体落地';
+ if(mode==='land')return'抛体落地（已触地）';
+ if(mode==='bounce')return t>=P.end?'落地':'反弹（不分裂）';
+ return t<T2+0.25?'反弹分裂':'分别落地';
+}
+
+let W,H,S,ox,gy;
+const X=x=>ox+x*S,Y=y=>gy-y*S;
+function view(){
+ const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;
+ if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=W*d;cv.height=H*d}
+ g.setTransform(d,0,0,d,0,0);
+ let lo=-0.15,hi=xL+0.5,top=1.2;
+ const list=mode==='land'?[]:P.split?[P.a,P.b]:[P.n];
+ for(const f of list){lo=Math.min(lo,f.x,xL-0.3);hi=Math.max(hi,f.x);top=Math.max(top,f.uy*f.uy/2)}
+ S=Math.min((W-90)/(hi-lo),(H-110)/top);
+ ox=(W-(hi-lo)*S)/2-lo*S;gy=H-60;
+}
+function line(x1,y1,x2,y2,c,w=1.5,dash=[]){g.beginPath();g.setLineDash(dash);g.moveTo(x1,y1);g.lineTo(x2,y2);g.strokeStyle=c;g.lineWidth=w;g.stroke();g.setLineDash([])}
+function dot(x,y,r,c){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill()}
+function text(s,x,y,c=WHITE,al_='left'){g.font='13px system-ui,sans-serif';g.textAlign=al_;g.fillStyle=c;
+ const w=g.measureText(s).width;x=Math.max(al_==='center'?w/2+4:al_==='right'?w+4:4,Math.min(x,W-(al_==='center'?w/2:al_==='right'?0:w)-4));g.fillText(s,x,y)}
+function arrow(x,y,ang,len,c,label,dash){
+ const ex=x+len*Math.cos(ang),ey=y-len*Math.sin(ang);
+ line(x,y,ex,ey,c,2,dash);
+ for(const d of[-0.45,0.45])line(ex,ey,ex-9*Math.cos(ang+d),ey+9*Math.sin(ang+d),c,2);
+ if(label)text(label,ex+(Math.cos(ang)<0?-5:5),ey-4,c,Math.cos(ang)<0?'right':'left');
+}
+function trail(fn,t0,t1,c,dash){
+ if(t1<=t0)return;g.beginPath();g.setLineDash(dash||[]);
+ for(let i=0;i<=80;i++){const p=fn(t0+(t1-t0)*i/80);i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1]))}
+ g.strokeStyle=c;g.lineWidth=2;g.stroke();g.setLineDash([]);
+}
+function draw(){
+ view();g.clearRect(0,0,W,H);
+ line(0,gy,W,gy,GRAY,2);
+ const p=ball(t),rodA=Math.min(p[2],beta);
+ line(X(0),Y(0),X(0),Y(1),'#39434f',1,[4,5]);
+ line(X(0),Y(0),X(Math.sin(rodA)),Y(Math.cos(rodA)),t<T1?WHITE:'#596372',t<T1?4:2,t<T1?[]:[6,5]);
+ dot(X(0),Y(0),5,GRAY);text('O',X(0)-14,gy+18,GRAY);
+ trail(ball,0,Math.min(t,T2),GRAY,[3,4]);
+ if(t>=T1){
+  const x=X(sb),y=Y(2/3);dot(x,y,4,AMB);
+  text('弹力=0，cosβ=2/3',x+10,y-22,AMB);text('高 2L/3，v₁=√(2gL/3)',x+10,y-6,GRAY);
+  g.beginPath();g.arc(X(0),Y(0),34,-Math.PI/2,-Math.PI/2+beta);g.strokeStyle=AMB;g.stroke();text('β',X(0)+14,Y(0)-40,AMB);
+ }
+ if(t>=T2){
+  const x=X(xL),y=gy,L=Math.min(78,H*0.16);
+  dot(x,y,3,WHITE);text('触地点  α≈67.36°',x,y+18,WHITE,'center');
+  arrow(x,y,al,L,WHITE,P.split?'v（分裂前）':'v=√(2gL)',P.split?[5,4]:[]);
+  g.beginPath();g.arc(x,y,26,-al,0);g.strokeStyle=WHITE;g.lineWidth=1;g.stroke();text('α',x+29,y-10);
+  // 入射速度（指向触地点）
+  arrow(x-L*Math.cos(al),y-L*Math.sin(al),-al,L,GRAY,'',[2,3]);
+  if(P.split){
+   const len=f=>L*Math.min(2,f.speed/v)*1.15;
+   arrow(x,y,P.a.ang,len(P.a),BLUE,'v₂ (α+θ)');
+   arrow(x,y,P.b.ang,len(P.b),AMB,'v₃ (α−θ)');
+   for(const[f,c]of[[P.a,BLUE],[P.b,AMB]]){
+    g.beginPath();g.arc(x,y,48,-Math.max(al,f.ang),-Math.min(al,f.ang));g.strokeStyle=c;g.stroke();
+    const m=(al+f.ang)/2;text('θ',x+59*Math.cos(m),y-59*Math.sin(m)+4,c,'center');
+   }
+  }
+ }
+ const u=t-T2;
+ if(t<T2||mode==='land'){dot(X(p[0]),Y(p[1]),9,WHITE);return}
+ const list=P.split?[[P.a,BLUE,'k·m₀','t₊',P.k,34],[P.b,AMB,'m₀','t₋',1,48]]:[[P.n,WHITE,'m','t',1,34]];
+ for(const[f,c,name,tn,mass,off]of list){
+  trail(s=>fly(f,s),0,Math.min(u,f.T),c);
+  const q=fly(f,u);dot(X(q[0]),Y(q[1]),Math.max(5,Math.min(13,7*Math.sqrt(mass))),c);
+  text(name,X(q[0])+12,Y(q[1])-8,c);
+  if(u>=f.T)text(tn+'='+f.T.toFixed(2),X(f.x),gy+off,c,'center');
+ }
+}
+const row=(a,b)=>`<div class="r"><span>${a}</span><span>${b}</span></div>`;
+function panel(){
+ const{a,b,k,th,r}=P,dx=Math.abs(b.x-a.x),ref=8/9*Math.sqrt(69)*Math.tan(r);
+ $('pk').innerHTML=P.split?`质量比 k = <b>${k.toFixed(1)}</b>`:'<b>不分裂</b>';
+ $('pt').innerHTML=P.split?`分裂半角 θ = <b>${th}°</b>`:'';
+ let h=`<section><h2>倒落与落地</h2>${row('脱离角 β','48.19°')}${row('脱离速率 v<sub>1</sub>','√(2gL/3)')}${row('落地速率 v','√(2gL)')}${row('v<sub>x</sub>，v<sub>y</sub>','√(8gL/27)，√(46gL/27)')}${row('tan α = √23/2','α ≈ 67.36°')}</section>`;
+ if(P.split){
+  h+=`<section><h2>分裂（时间单位 √(L/g)）</h2>${row('v<sub>2</sub> = (1+k)v/(2k cos θ)',a.speed.toFixed(3)+' √(gL)')}${row('v<sub>3</sub> = (1+k)v/(2 cos θ)',b.speed.toFixed(3)+' √(gL)')}${row('释放能量 E',P.E.toFixed(3)+' mgL')}${row('E<sub>min</sub> = mgL tan<sup>2</sup>θ（k=1）',(Math.tan(r)**2).toFixed(3)+' mgL')}</section>
+  <section><h2>真实力学（自触地分裂起计时）</h2>${row('<span style="color:#58a6ff">k·m<sub>0</sub></span> 落地时刻 t<sub>+</sub>',a.T.toFixed(3))}${row('<span style="color:#e5b567">m<sub>0</sub></span> 落地时刻 t<sub>−</sub>',b.T.toFixed(3))}${row('落点间距 |x<sub>−</sub> − x<sub>+</sub>|',dx.toFixed(3)+' L')}`;
+  if(k===1)h+=row('解析式 (152/27)·L·tan θ',(152/27*Math.tan(r)).toFixed(3)+' L')+`</section><section><h2>公开参考答案对照（k=1）</h2>${row('d = (8/9)√69·L·tan θ',ref.toFixed(3)+' L')}<p class="note">该值等于未分裂小球应落地时刻 2v<sub>y</sub>/g 两碎片的空间直线距离，并非落点间距；此时两片并未同时落地（t<sub>+</sub> ≠ t<sub>−</sub>），与“同时落地”条件矛盾。</p>`;
+  else h+='<p class="note">公开答案对应 k = 1，请切换到该预设对照。</p>';
+  h+='</section><section style="color:#8c96a3;font-size:13px">约定：质量 k·m<sub>0</sub> 的一块取仰角 α+θ，m<sub>0</sub> 取 α−θ。α+θ &gt; 90° 时该碎片向左飞。</section>';
+ }else if(mode==='bounce')h+=`<section>${row('反弹后飞行时间',P.n.T.toFixed(3)+' √(L/g)')}${row('反弹水平射程',(P.n.x-xL).toFixed(3)+' L')}</section>`;
+ $('info').innerHTML=h;
+}
+function update(){
+ params();t=Math.min(t,P.end);
+ document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+ panel();
+}
+function restart(){t=0;hold=0;playing=true;$('play').textContent='暂停'}
+$('presets').onclick=e=>{const m=e.target.dataset.m;if(!m)return;mode=m;
+ if(m==='k1')$('k').value=1;else if(m==='kn'&&+$('k').value===1)$('k').value=2;
+ restart();update()};
+$('th').oninput=update;
+$('k').oninput=()=>{mode=+$('k').value===1?'k1':'kn';update()};
+$('play').onclick=()=>{if(t>=P.end)restart();else{playing=!playing;$('play').textContent=playing?'暂停':'播放'}};
+$('slow').onclick=e=>{slow=!slow;e.target.classList.toggle('on',slow)};
+$('reset').onclick=()=>{restart();playing=false;$('play').textContent='播放'};
+function frame(now){
+ const dt=Math.min(0.05,(now-last)/1000||0);last=now;
+ if(playing){
+  if(hold>0)hold-=dt;
+  else{
+   let n=t+dt*(slow?0.25:1);
+   // 在脱离点、触地点短暂停顿
+   for(const e of[T1,T2])if(t<e&&n>=e){n=e;hold=1.2}
+   t=Math.min(n,P.end);
+   if(t>=P.end){playing=false;$('play').textContent='重播'}
+  }
+ }
+ $('stage').textContent='阶段：'+stageName();
+ draw();requestAnimationFrame(frame);
+}
+update();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

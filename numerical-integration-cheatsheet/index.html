@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数值积分方法速查手册</title>
+<style>
+:root{--bg:#f6f8fb;--card:#fff;--ink:#17243a;--mut:#5b6a82;--line:#d5deea;--acc:#1f55c0;--code:#edf2f9;--k:#8a2fb0;--s:#0a7a4f;--n:#b35309;--grid:#1f55c012}
+@media(prefers-color-scheme:dark){:root:not([data-t=light]){--bg:#101827;--card:#172133;--ink:#e3eaf5;--mut:#9aabc4;--line:#2c3b55;--acc:#82abff;--code:#0d1422;--k:#d79cf0;--s:#6fd6a6;--n:#f0b072;--grid:#82abff12}}
+:root[data-t=dark]{--bg:#101827;--card:#172133;--ink:#e3eaf5;--mut:#9aabc4;--line:#2c3b55;--acc:#82abff;--code:#0d1422;--k:#d79cf0;--s:#6fd6a6;--n:#f0b072;--grid:#82abff12}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 28px;color:var(--ink);font:15px/1.75 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2,h3{font-family:Georgia,"Songti SC","SimSun",serif;line-height:1.35}
+h1{font-size:2rem;margin:0 0 8px}h2{margin:44px 0 14px;border-bottom:2px solid var(--ink);padding-bottom:6px}h3{margin:0 0 6px}
+.wrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px;max-width:1160px;margin:auto;padding:24px}
+nav{position:sticky;top:16px;align-self:start}nav a{display:block;color:var(--mut);text-decoration:none;padding:3px 0}nav a:hover{color:var(--acc)}
+section,article{scroll-margin-top:12px}
+article,.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px;margin:14px 0}
+button{font:inherit;font-size:13px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:3px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:var(--card);border-color:var(--acc)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:780px;background:var(--card);font-size:13.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+.f{overflow-x:auto;white-space:nowrap;font:17px/2.4 "Cambria Math",Cambria,Georgia,serif;border-left:3px solid var(--acc);padding:4px 14px;margin:10px 0}
+.fr{display:inline-block;vertical-align:middle;text-align:center;line-height:1.35;margin:0 3px}.fr>span{display:block;padding:0 5px}.fr>span+span{border-top:1px solid}
+pre{margin:6px 0 0;background:var(--code);padding:12px;border-radius:4px;overflow:auto;font:13px/1.6 ui-monospace,Consolas,monospace}
+.k{color:var(--k)}.s{color:var(--s)}.n{color:var(--n)}.c{color:var(--mut);font-style:italic}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.bar .cp{margin-left:auto}
+ul.tree,ul.tree ul{list-style:none;padding-left:18px;border-left:2px solid var(--line);margin:4px 0}
+canvas{width:100%;display:block;background:var(--code);border-radius:4px}
+.demo{display:grid;grid-template-columns:1fr 1.5fr;gap:12px}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr);padding:14px}nav{position:static;display:flex;flex-wrap:wrap;gap:12px}.demo{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="目录">
+<button id="theme">切换深浅色</button>
+<a href="#tree">选型决策树</a><a href="#table">对比速查表</a><a href="#algos">六大算法</a><a href="#lab">交互实验</a><a href="#traps">避坑清单</a>
+</nav>
+<main>
+<h1>数值积分方法速查手册</h1>
+<p>物理仿真与科学计算中的常微分方程 y′ = f(t, y)：怎么选、怎么写、哪里会翻车。记号：Δt 步长，y<sub>n</sub> ≈ y(t<sub>n</sub>)，力学系统写作 x′ = v，v′ = a(x)。</p>
+
+<section id="tree"><h2>选型决策树</h2>
+<div class="box"><ul class="tree">
+<li><b>系统是否刚性？</b>（存在远快于关注时间尺度的衰减模式）
+ <ul><li>是 → <b>隐式欧拉</b>；需要更高精度时用 BDF 或 Radau</li>
+ <li>否 → <b>是否为需长时间运行的保守力学系统？</b>
+  <ul><li>是 → <b>Velocity Verlet</b>（天体、分子动力学）</li>
+  <li>游戏或实时动画，力依赖速度且求简单 → <b>半隐式欧拉</b></li>
+  <li>否 → <b>是否要求误差可控，或快慢变化悬殊？</b>
+   <ul><li>是 → <b>自适应 RK45</b></li><li>否，需要固定步长高精度 → <b>RK4</b></li></ul></li></ul></li></ul></li>
+<li><b>显式欧拉</b>：仅用于教学、原型验证和对照基准。</li>
+</ul></div></section>
+
+<section id="table"><h2>核心方法对比速查表</h2>
+<div class="scroll"><table>
+<tr><th>方法</th><th>局部 / 全局误差</th><th>辛</th><th>长期能量（保守系统）</th><th>f 求值/步</th><th>适用场景</th><th>典型坑点</th></tr>
+<tr><td>显式欧拉</td><td>𝒪(Δt²) / 𝒪(Δt)</td><td>否</td><td>振子中单调爆炸</td><td>1</td><td>教学、原型</td><td>无阻尼振荡必发散</td></tr>
+<tr><td>半隐式欧拉</td><td>𝒪(Δt²) / 𝒪(Δt)</td><td>是</td><td>有界振荡</td><td>1</td><td>游戏物理</td><td>更新顺序写反就退化</td></tr>
+<tr><td>Velocity Verlet</td><td>𝒪(Δt³) / 𝒪(Δt²)</td><td>是</td><td>有界振荡，幅度小</td><td>1（复用 a）</td><td>轨道、分子动力学</td><td>a 依赖 v 时需修改</td></tr>
+<tr><td>RK4</td><td>𝒪(Δt⁵) / 𝒪(Δt⁴)</td><td>否</td><td>缓慢漂移（振子中衰减）</td><td>4</td><td>通用光滑非刚性问题</td><td>长期仿真能量流失</td></tr>
+<tr><td>RK45 (DOPRI)</td><td>𝒪(Δt⁶) / 𝒪(Δt⁵)</td><td>否</td><td>漂移受容差控制</td><td>约 6（FSAL）</td><td>科学计算默认选择</td><td>刚性时步长被迫极小</td></tr>
+<tr><td>隐式欧拉</td><td>𝒪(Δt²) / 𝒪(Δt)</td><td>否</td><td>强数值耗散</td><td>迭代多次 + Jacobian</td><td>刚性系统</td><td>真实振荡也被抹平</td></tr>
+</table></div>
+<p>辛性结论针对可分离哈密顿系统和固定步长。“有界”还要求步长在稳定域内（简谐振子：ωΔt &lt; 2）。</p></section>
+
+<section id="algos"><h2>六大经典算法</h2><div id="cards"></div></section>
+
+<section id="lab"><h2>交互实验：简谐振子</h2>
+<div class="box">
+<p>x″ = −x（ω = 1），x<sub>0</sub> = 1，v<sub>0</sub> = 0，精确解的相轨迹是单位圆，E<sub>0</sub> = 0.5。</p>
+<div class="bar"><button id="play">播放</button><button id="reset">重置</button><label>Δt = <output id="dtv"></output> <input id="dt" type="range" min="0.02" max="2.2" step="0.01" value="0.25"></label></div>
+<div class="demo"><figure style="margin:8px 0"><canvas id="ph" width="400" height="400" role="img" aria-label="相空间轨迹"></canvas><figcaption>相空间 (x, v)</figcaption></figure>
+<figure style="margin:8px 0"><canvas id="en" width="600" height="400" role="img" aria-label="能量比随时间变化"></canvas><figcaption>E / E<sub>0</sub> 随时间（超出 0–2 的部分贴边显示）</figcaption></figure></div>
+<div id="stat" class="bar"></div>
+<p>试试看：Δt = 0.5 时 RK4 缓慢向内收缩；Δt &gt; 2 时两种辛方法也会发散。辛方法不是无条件稳定。</p>
+</div></section>
+
+<section id="traps"><h2>工程实践避坑清单</h2>
+<div class="box"><ol>
+<li><b>步长过大导致发散。</b>对 y′ = −λy，显式欧拉要求 Δt &lt; 2/λ，RK4 约要求 Δt &lt; 2.785/λ。做步长减半测试，结果应按预期阶数收敛。</li>
+<li><b>用非辛方法跑长期轨道。</b>单步精度高不代表长期守恒。优先用 Verlet，并监控能量和角动量。注意：随意改变步长会破坏辛方法的长期性质。</li>
+<li><b>刚性弹簧与强阻尼。</b>弹簧刚度 k 大时 ω = √(k/m) 很大。可用隐式方法、子步（substep）或约束求解器（如 XPBD）。</li>
+<li><b>浮点误差累积。</b>不要反复写 t += dt，改用 t = t<sub>0</sub> + n·Δt；长时间累加可用 Kahan 求和；优先双精度。</li>
+<li><b>碰撞穿透。</b>高速物体可能一步跨过薄墙。使用连续碰撞检测（CCD），或对事件函数 g(t) 的变号区间做二分定位，再从事件点重启积分。仅查端点会漏掉步内两次变号。</li>
+<li><b>帧率耦合。</b>不要直接用渲染帧间隔作 Δt。使用固定物理步长加时间累加器，并限制单帧最大子步数。</li>
+</ol></div></section>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);
+$('theme').onclick=()=>{const r=document.documentElement,d=r.dataset.t?r.dataset.t==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.t=d?'light':'dark';draw()};
+const F=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const A=[
+{t:'1. 显式欧拉法 Explicit Euler',f:['y<sub>n+1</sub> = y<sub>n</sub> + Δt · f(t<sub>n</sub>, y<sub>n</sub>)'],d:'沿当前切线走一步。',g:'最简单、开销最低；一阶精度，稳定域小。在振子上每步能量精确放大 (1 + ω²Δt²) 倍。',
+js:`// y: 数组；f(t, y) 返回导数数组
+function euler(f, t, y, dt) {
+  const k = f(t, y);
+  return y.map((yi, i) => yi + dt * k[i]);
+}`,py:`# y: NumPy 数组
+def euler(f, t, y, dt):
+    return y + dt * f(t, y)`},
+{t:'2. 半隐式（辛）欧拉法 Symplectic Euler',f:['v<sub>n+1</sub> = v<sub>n</sub> + Δt · a(x<sub>n</sub>)','x<sub>n+1</sub> = x<sub>n</sub> + Δt · v<sub>n+1</sub>'],d:'先踢速度，再用新速度移动位置。相空间面积保持不变。',g:'一行顺序之差换来长期稳定；仍只有一阶精度。它守恒的是一个邻近的“影子哈密顿量”。',
+js:`function symplecticEuler(a, x, v, dt) {
+  v += dt * a(x);   // 先更新 v
+  x += dt * v;      // 再用新 v 更新 x
+  return [x, v];
+}`,py:`def symplectic_euler(a, x, v, dt):
+    v = v + dt * a(x)   # 先更新 v
+    x = x + dt * v      # 再用新 v 更新 x
+    return x, v`},
+{t:'3. 速度 Verlet 法 Velocity Verlet / Leapfrog',f:['x<sub>n+1</sub> = x<sub>n</sub> + v<sub>n</sub>Δt + '+F(1,2)+' a<sub>n</sub>Δt²','v<sub>n+1</sub> = v<sub>n</sub> + '+F('Δt',2)+' (a<sub>n</sub> + a<sub>n+1</sub>)'],d:'“半踢、漂移、半踢”的对称结构，时间可逆。与 Leapfrog 代数等价。',g:'二阶、辛、每步只需一次新的力计算。阻尼等速度相关力会破坏显式形式。',
+js:`// acc 为上一步返回的 a(x)；首次调用传 a(x0)
+function verlet(a, x, v, acc, dt) {
+  x += v * dt + 0.5 * acc * dt * dt;
+  const next = a(x);
+  v += 0.5 * (acc + next) * dt;
+  return [x, v, next];
+}`,py:`# acc 为上一步返回的 a(x)；首次调用传 a(x0)
+def verlet(a, x, v, acc, dt):
+    x = x + v * dt + 0.5 * acc * dt**2
+    nxt = a(x)
+    v = v + 0.5 * (acc + nxt) * dt
+    return x, v, nxt`},
+{t:'4. 经典四阶龙格-库塔法 RK4',f:['k<sub>1</sub> = f(t<sub>n</sub>, y<sub>n</sub>)，k<sub>2</sub> = f(t<sub>n</sub> + Δt/2, y<sub>n</sub> + Δt k<sub>1</sub>/2)','k<sub>3</sub> = f(t<sub>n</sub> + Δt/2, y<sub>n</sub> + Δt k<sub>2</sub>/2)，k<sub>4</sub> = f(t<sub>n</sub> + Δt, y<sub>n</sub> + Δt k<sub>3</sub>)','y<sub>n+1</sub> = y<sub>n</sub> + '+F('Δt',6)+' (k<sub>1</sub> + 2k<sub>2</sub> + 2k<sub>3</sub> + k<sub>4</sub>)'],d:'起点、两次中点、终点四处试探斜率，再按 Simpson 式权重平均。',g:'精度高、易实现；不辛，每步 4 次求值，不适合刚性问题。',
+js:`function rk4(f, t, y, h) {
+  const at = (k, c) => y.map((v, i) => v + c * h * k[i]);
+  const k1 = f(t, y);
+  const k2 = f(t + h/2, at(k1, 0.5));
+  const k3 = f(t + h/2, at(k2, 0.5));
+  const k4 = f(t + h, at(k3, 1));
+  return y.map((v, i) => v + h/6 * (k1[i] + 2*k2[i] + 2*k3[i] + k4[i]));
+}`,py:`def rk4(f, t, y, h):
+    k1 = f(t, y)
+    k2 = f(t + h/2, y + h/2 * k1)
+    k3 = f(t + h/2, y + h/2 * k2)
+    k4 = f(t + h, y + h * k3)
+    return y + h/6 * (k1 + 2*k2 + 2*k3 + k4)`},
+{t:'5. 自适应步长 RK45（Dormand-Prince）',f:['e = y<sup>(5)</sup> − y<sup>(4)</sup>','err = √( '+F(1,'N')+' ∑<sub>i</sub> [ '+F('e<sub>i</sub>','atol + rtol · max(|y<sub>n,i</sub>|, |y<sub>n+1,i</sub>|)')+' ]² )','Δt<sub>new</sub> = Δt · min(5, max(0.2, 0.9 · err<sup>−1/5</sup>))'],d:'同一组斜率给出五阶与四阶两个解，两者之差估计局部误差。err ≤ 1 接受，否则缩步重算。',g:'自动分配计算量。容差控制的是局部误差，不保证全局误差；不辛。下面代码省略了 FSAL 复用。',
+js:`const C=[0,1/5,3/10,4/5,8/9,1,1];
+const M=[[],[1/5],[3/40,9/40],[44/45,-56/15,32/9],
+ [19372/6561,-25360/2187,64448/6561,-212/729],
+ [9017/3168,-355/33,46732/5247,49/176,-5103/18656],
+ [35/384,0,500/1113,125/192,-2187/6784,11/84]];
+const E=[71/57600,0,-71/16695,71/1920,-17253/339200,22/525,-1/40];
+function rk45(f, t, y, h, atol=1e-8, rtol=1e-6) {
+  const k = []; let z = y;
+  for (let s = 0; s < 7; s++) {
+    z = y.map((v, i) => v + h * M[s].reduce((q, a, j) => q + a * k[j][i], 0));
+    k.push(f(t + C[s] * h, z));
+  }
+  const err = Math.sqrt(y.reduce((q, v, i) => {
+    const e = h * E.reduce((p, c, j) => p + c * k[j][i], 0);
+    const sc = atol + rtol * Math.max(Math.abs(v), Math.abs(z[i]));
+    return q + (e / sc) ** 2;
+  }, 0) / y.length);
+  const ok = err <= 1;
+  const next = h * Math.min(5, Math.max(0.2, 0.9 * (err || 1e-10) ** -0.2));
+  return { ok, t: ok ? t + h : t, y: ok ? z : y, h: next };
+}`,py:`# 生产代码直接用 SciPy（需安装 numpy、scipy）
+import numpy as np
+from scipy.integrate import solve_ivp
+
+def f(t, y):
+    return np.array([y[1], -y[0]])
+
+sol = solve_ivp(f, (0, 20), [1.0, 0.0],
+                method="RK45", rtol=1e-6, atol=1e-8)
+print(sol.t.size, sol.y[:, -1])`},
+{t:'6. 隐式（后向）欧拉法 Implicit Euler',f:['y<sub>n+1</sub> = y<sub>n</sub> + Δt · f(t<sub>n+1</sub>, y<sub>n+1</sub>)','检验方程 y′ = λy：y<sub>n+1</sub> = '+F('y<sub>n</sub>','1 − λΔt')],d:'用终点的斜率走这一步，需解方程。Re λ &lt; 0 时放大因子模长恒小于 1。',g:'A 稳定且 L 稳定，适合刚性衰减；一阶精度、带数值阻尼。稳定不等于准确。下面示例为标量版，方程组需解 (I − Δt J) δ = −r。',
+js:`function implicitEuler(f, t, y, h, tol=1e-10) {
+  let z = y;
+  for (let i = 0; i < 30; i++) {
+    const r = z - y - h * f(t + h, z);
+    const eps = 1e-7 * Math.max(1, Math.abs(z));
+    const J = 1 - h * (f(t + h, z + eps) - f(t + h, z)) / eps;
+    const d = r / J;
+    z -= d;
+    if (Math.abs(d) < tol) return z;
+  }
+  throw new Error("Newton 未收敛");
+}`,py:`def implicit_euler(f, t, y, h, tol=1e-10):
+    z = y
+    for _ in range(30):
+        r = z - y - h * f(t + h, z)
+        eps = 1e-7 * max(1, abs(z))
+        J = 1 - h * (f(t + h, z + eps) - f(t + h, z)) / eps
+        d = r / J
+        z -= d
+        if abs(d) < tol:
+            return z
+    raise RuntimeError("Newton 未收敛")`}];
+
+function hl(src,py){
+ const re=new RegExp('('+(py?'#':'//')+'.*)|("[^"\\n]*"|\'[^\'\\n]*\')|\\b(const|let|function|return|for|if|throw|new|def|import|from|in|raise|print)\\b|\\b(\\d[\\d.e-]*)\\b','g');
+ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ let o='',i=0,m;
+ while((m=re.exec(src))){const c=m[1]?'c':m[2]?'s':m[3]?'k':'n';o+=esc(src.slice(i,m.index))+`<span class="${c}">${esc(m[0])}</span>`;i=re.lastIndex}
+ return o+esc(src.slice(i));
+}
+function copy(text,btn){
+ const done=ok=>{btn.textContent=ok?'已复制':'复制失败，请手动选择';setTimeout(()=>btn.textContent='复制代码',1500)};
+ const old=()=>{const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();done(ok)};
+ navigator.clipboard?navigator.clipboard.writeText(text).then(()=>done(true),old):old();
+}
+A.forEach(m=>{
+ const el=document.createElement('article');
+ el.innerHTML=`<h3>${m.t}</h3>${m.f.map(x=>`<div class="f">${x}</div>`).join('')}<p><b>直觉：</b>${m.d}<br><b>优缺点：</b>${m.g}</p><div class="bar"><button data-l="js">JavaScript</button><button data-l="py">Python</button><button class="cp">复制代码</button></div><pre></pre>`;
+ let lang='js';
+ const tabs=el.querySelectorAll('[data-l]'),show=()=>{el.querySelector('pre').innerHTML=hl(m[lang],lang==='py');tabs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lang))};
+ tabs.forEach(b=>b.onclick=()=>{lang=b.dataset.l;show()});
+ el.querySelector('.cp').onclick=e=>copy(m[lang],e.target);
+ show();$('cards').append(el);
+});
+
+const acc=x=>-x, f=(t,y)=>[y[1],-y[0]];
+const S=[
+ ['显式欧拉','#e0453a',(x,v,h)=>[x+h*v,v-h*x]],
+ ['辛欧拉','#d98a00',(x,v,h)=>{v+=h*acc(x);return[x+h*v,v]}],
+ ['Verlet','#159a63',(x,v,h)=>{const n=x+h*v+h*h*acc(x)/2;return[n,v+h*(acc(x)+acc(n))/2]}],
+ ['RK4','#3b78e7',(x,v,h)=>{const y=[x,v],at=(k,c)=>y.map((q,i)=>q+c*h*k[i]),a=f(0,y),b=f(0,at(a,.5)),c=f(0,at(b,.5)),d=f(0,at(c,1));return y.map((q,i)=>q+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))}]
+];
+let st,T,run=false;
+const E=p=>(p[0]**2+p[1]**2);  // E / E0
+function reset(){T=0;st=S.map(()=>({p:[1,0],h:[[0,1,0]]}));draw()}
+function step(){
+ const h=+$('dt').value;T+=h;
+ S.forEach((s,i)=>{const o=st[i];if(E(o.p)<1e12)o.p=s[2](o.p[0],o.p[1],h);o.h.push([T,...o.p]);if(o.h.length>600)o.h.shift()});
+}
+function line(c,pts,color){c.strokeStyle=color;c.lineWidth=2;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke()}
+function draw(){
+ if(!st)return;
+ const ink=getComputedStyle(document.body).color,p=$('ph').getContext('2d'),e=$('en').getContext('2d'),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+ p.clearRect(0,0,400,400);e.clearRect(0,0,600,400);
+ p.strokeStyle=e.strokeStyle=ink;p.lineWidth=e.lineWidth=.5;p.setLineDash([4,4]);e.setLineDash([4,4]);
+ p.beginPath();p.arc(200,200,100,0,7);p.stroke();e.beginPath();e.moveTo(40,200);e.lineTo(590,200);e.stroke();p.setLineDash([]);e.setLineDash([]);
+ e.fillStyle=ink;e.font='14px sans-serif';[[2,16],[1,204],[0,390]].forEach(([t,y])=>e.fillText(t,12,y));
+ const t0=st[0].h[0][0],span=Math.max(T-t0,10);
+ S.forEach((s,i)=>{const h=st[i].h;
+  line(p,h.map(q=>[cl(200+100*q[1],-50,450),cl(200-100*q[2],-50,450)]),s[1]);
+  line(e,h.map(q=>[40+550*(q[0]-t0)/span,390-190*cl(q[1]**2+q[2]**2,0,2)]),s[1]);
+  const q=st[i].p;p.fillStyle=s[1];p.beginPath();p.arc(cl(200+100*q[0],4,396),cl(200-100*q[1],4,396),4,0,7);p.fill();
+ });
+ $('dtv').value=(+$('dt').value).toFixed(2);
+ $('stat').innerHTML=`<span>t = ${T.toFixed(1)}</span>`+S.map((s,i)=>`<span style="color:${s[1]}"><b>● ${s[0]}</b> ΔE/E₀ = ${(E(st[i].p)-1).toExponential(2)}</span>`).join('　');
+}
+let frame=0;
+function loop(){if(run){if(++frame%3===0){step();draw()}requestAnimationFrame(loop)}}
+$('play').onclick=()=>{run=!run;$('play').textContent=run?'暂停':'播放';if(run)loop()};
+$('reset').onclick=reset;
+$('dt').oninput=reset;
+reset();
+</script>
+</body>
+</html>
