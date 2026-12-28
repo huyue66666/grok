@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>李萨如图形与两个垂直简谐振动的合成</title>
+<!-- MIT License · 无任何外部依赖 -->
+<style>
+:root{--bg:#dfe5e6;--ink:#182a33;--panel:#f3f5f4;--screen:#10303a;--x:#62d0ff;--y:#ffb454;--z:#eaffd0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1120px;margin:auto;padding:20px;display:grid;gap:18px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+h1{grid-column:1/-1;margin:0;font:600 26px/1.35 "Songti SC","STSong",SimSun,serif}
+h2{font-size:16px;margin:0 0 6px}
+canvas{width:100%;aspect-ratio:1;display:block;background:var(--screen);border-radius:10px;border:8px solid #31454e}
+section{background:var(--panel);border-radius:10px;padding:14px 16px}
+.row{display:grid;grid-template-columns:6.5em 1fr 4.8em;gap:8px;align-items:center}
+.row output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#24708a}
+button{font:inherit;padding:4px 11px;margin:4px 4px 0 0;border:1px solid #8aa0a9;border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover,button:focus-visible{background:#24708a;color:#fff}
+label.c{margin-right:14px}
+.f{font-family:"Cambria Math","STIX Two Math",serif;font-size:17px}
+#info p{margin:4px 0}
+.wide{grid-column:1/-1}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);padding:12px}}
+</style>
+</head>
+<body>
+<main>
+<h1>李萨如图形：两个垂直简谐振动的合成</h1>
+<div>
+  <canvas id="cv" role="img" aria-label="李萨如轨迹及两路分振动投影"></canvas>
+  <section id="info" aria-live="polite" style="margin-top:12px"></section>
+</div>
+<div>
+  <section>
+    <div id="sliders"></div>
+    <label class="c"><input type="checkbox" id="snap"> 频率吸附整数</label>
+    <label class="c"><input type="checkbox" id="ghost" checked> 显示完整理论曲线</label>
+    <div><button id="play">暂停</button><button id="restart">从 t = 0 重画</button><button id="reset">重置</button></div>
+  </section>
+  <section style="margin-top:12px">
+    <h2>预设</h2>
+    <div id="presets"></div>
+  </section>
+</div>
+<section class="wide">
+  <h2>物理说明</h2>
+  <p class="f">x(t) = A·sin(a·t + δ)，　y(t) = B·sin(b·t)</p>
+  <p><b>合成：</b>质点同时参与 x、y 两个方向的简谐振动，轨迹被限制在 2A × 2B 的矩形内。频率相同时，消去 t 得</p>
+  <p class="f">x²/A² + y²/B² − (2xy/AB)·cos δ = sin²δ</p>
+  <p>δ = 0 或 π 时退化为直线；δ = π/2 时为正椭圆，若 A = B 则为圆。</p>
+  <p><b>示波器测频率：</b>用 X-Y 模式，X 端接一路信号，Y 端接另一路。图形稳定时，数它与矩形右边和上边的切点数：</p>
+  <p class="f">f<sub>x</sub> : f<sub>y</sub> = 右边切点数 : 上边切点数</p>
+  <p>已知一路频率即可求另一路。曲线往返重合（开口曲线）时，落在端点的切点按半个计。</p>
+  <p><b>测相位差（同频）：</b>设图形与 x 轴交点为 ±x₀，则 <span class="f">|sin δ| = x₀/A</span>。长轴在一、三象限时 cos δ &gt; 0，在二、四象限时 cos δ &lt; 0。静态图形分不出 δ 与 −δ，需看光点绕行方向：0 &lt; δ &lt; π 时逆时针，π &lt; δ &lt; 2π 时顺时针。</p>
+  <p><b>频率略有偏差时：</b>相当于 δ 随时间缓慢变化，图形会像在三维中“旋转”，转动越慢说明两频率越接近。</p>
+</section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), PI=Math.PI, TAU=2*PI;
+const DEF={A:.9,B:.9,a:3,b:2,d:90,speed:.8,len:14};
+const S={...DEF};
+let t=0, playing=!matchMedia('(prefers-reduced-motion: reduce)').matches, last=null;
+const CTRL=[['A','振幅 A',.1,1,.01],['B','振幅 B',.1,1,.01],['a','频率 a',1,8,.01],['b','频率 b',1,8,.01],
+  ['d','相位差 δ',0,360,1],['speed','速度',0,3,.05],['len','轨迹长度',.5,60,.5]];
+const inputs={};
+for(const [k,name,min,max,step] of CTRL){
+  const r=document.createElement('label'); r.className='row';
+  r.innerHTML=`<span>${name}</span><input type="range" min="${min}" max="${max}" step="${step}"><output></output>`;
+  $('sliders').append(r);
+  const i=r.querySelector('input'); inputs[k]=i;
+  i.oninput=()=>{let v=+i.value; if($('snap').checked&&(k==='a'||k==='b'))v=Math.round(v); S[k]=v; sync();};
+}
+function sync(){
+  for(const k in inputs){
+    inputs[k].value=S[k];
+    const v=S[k];
+    inputs[k].nextElementSibling.textContent=
+      k==='d'?`${+(v/180).toFixed(3)}π`:
+      k==='len'?`${v} s`:
+      k==='speed'?`${v.toFixed(2)}×`:
+      (k==='a'||k==='b')&&!isDecimal(v)?'√2':v.toFixed(2);
+  }
+  info();
+}
+const isDecimal=v=>Math.abs(v*100-Math.round(v*100))<1e-7;
+const gcd=(m,n)=>n?gcd(n,m%n):m;
+function ratio(){
+  if(!isDecimal(S.a)||!isDecimal(S.b))return null;
+  const m=Math.round(S.a*100),n=Math.round(S.b*100),G=gcd(m,n);
+  return {p:m/G,q:n/G,g:G/100,T:TAU*100/G};
+}
+/* 开曲线判据：存在时刻使 x、y 同时反向 */
+function isOpen(r){
+  const d=S.d*PI/180;
+  for(let m=0;m<r.q;m++){
+    const k=(d-PI/2+r.p*PI*(2*m+1)/(2*r.q))/PI;
+    if(Math.abs(k-Math.round(k))<1e-7)return true;
+  }
+  return false;
+}
+function info(){
+  const r=ratio();
+  let h;
+  if(!r){
+    h=`<p class="f">频率比 a : b = √2 : 1（无理数）</p><p>不存在公共周期，曲线<b>永不闭合</b>，长时间后稠密地填满矩形（准周期运动）。</p>`;
+  }else{
+    const open=isOpen(r);
+    h=`<p class="f">频率比 a : b = ${r.p} : ${r.q}</p>
+<p class="f">T = 2π / gcd(a, b) = 2π / ${+r.g.toFixed(2)} ≈ ${r.T.toFixed(3)} s</p>
+<p>一个周期内 x 振动 ${r.p} 次，y 振动 ${r.q} 次。${open?'当前为<b>开口曲线</b>，质点沿原路往返。':'当前为<b>闭合回线</b>。'}</p>
+${r.T>60?'<p>周期很长，短时间内看起来像准周期运动。</p>':''}`;
+  }
+  h+=`<p>闭合条件：a/b 为有理数。整数频率时 gcd 即最大公约数；小数频率取能同时整除 a、b 的最大数。</p>`;
+  $('info').innerHTML=h;
+}
+const PRESETS=[['1:1 圆',1,1,90],['1:1 椭圆',1,1,45],['1:1 直线',1,1,0],['1:2 横8字 ∞',1,2,0],['2:1 竖8字',2,1,0],
+  ['3:2',3,2,90],['3:4',3,4,90],['5:4',5,4,90],['√2:1 准周期',Math.SQRT2,1,0]];
+for(const [name,a,b,d] of PRESETS){
+  const btn=document.createElement('button'); btn.textContent=name;
+  btn.onclick=()=>{Object.assign(S,{a,b,d,A:.9,B:.9,len:isDecimal(a)?14:60});$('snap').checked=false;t=0;setPlay(true);sync();};
+  $('presets').append(btn);
+}
+function setPlay(v){playing=v;$('play').textContent=v?'暂停':'播放';}
+$('play').onclick=()=>setPlay(!playing);
+$('restart').onclick=()=>{t=0;};
+$('reset').onclick=()=>{Object.assign(S,DEF);t=0;$('snap').checked=false;$('ghost').checked=true;setPlay(true);sync();};
+$('snap').onchange=()=>{if($('snap').checked){S.a=Math.round(S.a);S.b=Math.round(S.b);sync();}};
+
+const cv=$('cv'), c=cv.getContext('2d');
+const X=u=>S.A*Math.sin(S.a*u+S.d*PI/180), Y=u=>S.B*Math.sin(S.b*u);
+function line(x1,y1,x2,y2,color,w=1){c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();}
+function curve(u0,u1,n,pt,color,w){
+  c.strokeStyle=color;c.lineWidth=w;c.beginPath();
+  for(let i=0;i<=n;i++){const [px,py]=pt(u0+(u1-u0)*i/n);i?c.lineTo(px,py):c.moveTo(px,py);}
+  c.stroke();
+}
+function dot(x,y,color){c.fillStyle=color;c.beginPath();c.arc(x,y,5,0,TAU);c.fill();}
+function draw(){
+  const W=cv.clientWidth, dpr=devicePixelRatio||1, px=Math.round(W*dpr);
+  if(cv.width!==px){cv.width=cv.height=px;}
+  c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,W);c.lineJoin=c.lineCap='round';
+  const s=W*.27, P=W-s, cx=s+P/2, cy=P/2, R=P*.45;
+  const main=u=>[cx+R*X(u),cy-R*Y(u)];
+  for(let i=-4;i<=4;i++){const k=i*R/4;
+    line(cx+k,cy-R,cx+k,cy+R,i?'#ffffff12':'#ffffff45');
+    line(cx-R,cy+k,cx+R,cy+k,i?'#ffffff12':'#ffffff45');}
+  line(s,0,s,W,'#ffffff30');line(0,P,W,P,'#ffffff30');
+  c.setLineDash([5,5]);c.strokeStyle='#ffffff40';c.lineWidth=1;
+  c.strokeRect(cx-R*S.A,cy-R*S.B,2*R*S.A,2*R*S.B);c.setLineDash([]);
+  const f=Math.max(S.a,S.b);
+  if($('ghost').checked){
+    const r=ratio(), T=r?Math.min(r.T,200*PI):200*PI;
+    curve(0,T,Math.min(12000,Math.ceil(T*f*16)),main,'#eaffd02e',1);
+  }
+  /* 渐隐尾迹 */
+  const L=Math.min(S.len,t), N=48, n=Math.max(2,Math.ceil(L*f*24/N));
+  for(let i=0;i<N&&L>0;i++){
+    c.globalAlpha=.08+.92*((i+1)/N)**1.5;
+    curve(t-L+L*i/N,t-L+L*(i+1)/N,n,main,'#eaffd0',2.2);
+  }
+  c.globalAlpha=1;
+  /* 分振动：时间轴背离主图 */
+  const win=TAU*1.5/Math.min(S.a,S.b), h=s-28;
+  curve(0,win,600,u=>[cx+R*X(t-u),P+14+h*u/win],'#62d0ff',2);
+  curve(0,win,600,u=>[s-14-h*u/win,cy-R*Y(t-u)],'#ffb454',2);
+  const [mx,my]=main(t);
+  c.setLineDash([3,4]);
+  line(mx,my,mx,P+14,'#62d0ffaa');line(mx,my,s-14,my,'#ffb454aa');
+  c.setLineDash([]);
+  dot(mx,P+14,'#62d0ff');dot(s-14,my,'#ffb454');dot(mx,my,'#fff');
+  c.font='13px system-ui';
+  c.fillStyle='#62d0ff';c.fillText('x(t)，t ↓ 向过去',s+8,W-8);
+  c.fillStyle='#ffb454';c.fillText('y(t)，← 向过去',8,18);
+  c.fillStyle='#ffffffaa';c.fillText(`t = ${t.toFixed(2)} s`,8,W-8);
+}
+function frame(now){
+  if(last!==null&&playing)t+=Math.min(.05,(now-last)/1000)*S.speed;
+  last=now;draw();requestAnimationFrame(frame);
+}
+setPlay(playing);sync();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
