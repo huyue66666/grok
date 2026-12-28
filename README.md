@@ -9,6 +9,8 @@ Grok 做的东西按文件夹分类放在这个仓库，通过 GitHub Pages 发�
 ```
 manus/
   electromagnetism/     电磁学与带电粒子
+  mechanics/            力学
+  optics/               光学
   waves/                振动与波动
   math-numerical/       数学与数值计算
 ```
@@ -20,6 +22,7 @@ manus/
 - `manus/electromagnetism/velocity-decomposition-method/` — 高中物理配速法：速度分解法互动教学仿真：https://huyue66666.github.io/grok/manus/electromagnetism/velocity-decomposition-method/
 - `manus/electromagnetism/electromagnetic-lorentz-force/` — 电磁学：安培力与洛伦兹力方向判断：https://huyue66666.github.io/grok/manus/electromagnetism/electromagnetic-lorentz-force/
 - `manus/electromagnetism/crossed-em-field-cycloid/` — 高考物理压轴：正交电磁场与旋轮线：https://huyue66666.github.io/grok/manus/electromagnetism/crossed-em-field-cycloid/
+- `manus/electromagnetism/charged-ball-composite-field-circle/` — 带电小球在重力与匀强电场复合场中的竖直面圆周运动与临界条件：https://huyue66666.github.io/grok/manus/electromagnetism/charged-ball-composite-field-circle/
 
 ## 力学与高考压轴
 
@@ -34,6 +37,11 @@ manus/
 - `hunan-2024-physics-q15/` — 2024 湖南高考物理第 15 题 · 圆环双球碰撞仿真：https://huyue66666.github.io/grok/hunan-2024-physics-q15/
 - `hunan-2025-physics-q15/` — 2025 湖南高考物理第 15 题 · 机器人与可动滑杆仿真（已修正可动滑杆方程）：https://huyue66666.github.io/grok/hunan-2025-physics-q15/
 - `hunan-2026-physics-q15/` — 2026 湖南高考物理第 15 题 · 滑杆脱落与弹跳仿真：https://huyue66666.github.io/grok/hunan-2026-physics-q15/
+- `manus/mechanics/double-pendulum-chaos/` — 双摆混沌运动与相空间互动仿真：https://huyue66666.github.io/grok/manus/mechanics/double-pendulum-chaos/
+
+## 光学
+
+- `manus/optics/thin-lens-imaging-lab/` — 薄透镜成像规律互动实验台：https://huyue66666.github.io/grok/manus/optics/thin-lens-imaging-lab/
 
 ## 振动与波动
 
